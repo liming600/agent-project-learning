@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>生产级 Agent 全链路设计指南</title>
+<meta name="description" content="从模糊需求到可靠上线的生产级 Agent 工程全链路：三个心智模型、13 个阶段、三层评测与持续运营闭环。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#0A0C12; --bg-2:#0C0F17; --surface:#121624; --surface-2:#161B2B;
+  --hair:rgba(255,255,255,.08); --hair-strong:rgba(255,255,255,.14);
+  --ink:#EEF1F7; --body:#A9B2C4; --muted:#6C7488;
+  --accent:#7C7CF5; --accent-2:#22D3EE; --accent-ink:#C7C9FF;
+  --grad:linear-gradient(120deg,#7C7CF5 0%,#38BDF8 100%);
+  --grad-soft:linear-gradient(120deg,rgba(124,124,245,.16),rgba(34,211,238,.16));
+  --rose:#FB7185; --rose-soft:rgba(251,113,133,.10); --rose-line:rgba(251,113,133,.38); --rose-ink:#FFB3BF;
+  --emerald:#34D399; --emerald-soft:rgba(52,211,153,.10); --emerald-line:rgba(52,211,153,.35);
+  --amber:#FBBF24;
+  --shadow:0 18px 50px rgba(0,0,0,.55);
+  --glow:0 0 0 1px rgba(124,124,245,.22), 0 10px 34px rgba(124,124,245,.16);
+  --font-display:"Space Grotesk","Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --font-sans:"Inter","Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --topbar-h:62px; --sidebar-w:262px; --maxw:760px; --radius:16px;
+}
+html[data-theme="light"]{
+  --bg:#F6F7FB; --bg-2:#FFFFFF; --surface:#FFFFFF; --surface-2:#F3F5FA;
+  --hair:#E5E9F1; --hair-strong:#D4DAE5;
+  --ink:#141a2b; --body:#3c4456; --muted:#737b8c;
+  --accent:#5B5BF0; --accent-2:#0891B2; --accent-ink:#4338CA;
+  --grad:linear-gradient(120deg,#5B5BF0 0%,#0891B2 100%);
+  --grad-soft:linear-gradient(120deg,rgba(91,91,240,.10),rgba(8,145,178,.10));
+  --rose:#E11D48; --rose-soft:#FFF1F4; --rose-line:#F2A9B8; --rose-ink:#BE123C;
+  --emerald:#059669; --emerald-soft:#ECFDF5; --emerald-line:#9FE3C4;
+  --amber:#D97706;
+  --shadow:0 14px 38px rgba(20,25,42,.12);
+  --glow:0 0 0 1px rgba(91,91,240,.18), 0 10px 30px rgba(91,91,240,.12);
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;font-family:var(--font-sans);color:var(--body);background:var(--bg);
+  line-height:1.75;font-size:15.5px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  transition:background .4s ease,color .4s ease;
+}
+h1,h2,h3,h4{font-family:var(--font-display);color:var(--ink);line-height:1.22;letter-spacing:-.015em;font-weight:600;}
+a{color:inherit;text-decoration:none;}
+code{font-family:var(--font-mono);font-size:.85em;background:var(--grad-soft);color:var(--accent-ink);padding:.14em .45em;border-radius:6px;border:1px solid var(--hair);}
+::selection{background:var(--accent);color:#fff;}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* progress */
+.progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:70;background:var(--grad);box-shadow:0 0 12px rgba(124,124,245,.6);transition:width .1s linear;}
+
+/* topbar */
+.topbar{position:sticky;top:0;z-index:50;height:var(--topbar-h);display:flex;align-items:center;gap:14px;padding:0 22px;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--hair);}
+.brand{display:flex;align-items:center;gap:11px;font-family:var(--font-display);font-weight:600;color:var(--ink);font-size:15px;letter-spacing:-.01em;}
+.brand .logo{width:30px;height:30px;flex:0 0 auto;filter:drop-shadow(0 0 8px rgba(124,124,245,.5));}
+.brand small{display:block;font-weight:500;font-size:10px;color:var(--muted);letter-spacing:.12em;font-family:var(--font-mono);text-transform:uppercase;}
+.topbar .spacer{flex:1;}
+.topbar nav{display:flex;gap:2px;}
+.topbar nav a{padding:8px 13px;border-radius:10px;font-size:13.5px;font-weight:500;color:var(--muted);transition:.18s;}
+.topbar nav a:hover{color:var(--ink);background:var(--surface-2);}
+.icon-btn{width:38px;height:38px;border:1px solid var(--hair);background:var(--surface);border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink);transition:.18s;}
+.icon-btn:hover{border-color:var(--hair-strong);box-shadow:var(--glow);}
+.icon-btn svg{width:18px;height:18px;}
+.ic-sun{display:block;}.ic-moon{display:none;}
+html[data-theme="light"] .ic-sun{display:none;} html[data-theme="light"] .ic-moon{display:block;}
+.menu-btn{display:none;width:38px;height:38px;border:1px solid var(--hair);background:var(--surface);border-radius:11px;cursor:pointer;align-items:center;justify-content:center;}
+.menu-btn span,.menu-btn span::before,.menu-btn span::after{content:"";display:block;width:17px;height:2px;background:var(--ink);position:relative;border-radius:2px;}
+.menu-btn span::before{position:absolute;top:-6px;}.menu-btn span::after{position:absolute;top:6px;}
+
+/* layout */
+.layout{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr);gap:0;max-width:1500px;margin:0 auto;position:relative;z-index:1;}
+.scrim{display:none;}
+.sidebar{position:sticky;top:var(--topbar-h);align-self:start;height:calc(100vh - var(--topbar-h));overflow-y:auto;padding:26px 14px 50px 24px;border-right:1px solid var(--hair);}
+.sidebar .grp{margin-bottom:20px;}
+.sidebar .grp > .lbl{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:0 11px;margin-bottom:8px;font-family:var(--font-mono);}
+.sidebar a.nav{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:10px;font-size:13.6px;color:var(--body);font-weight:450;transition:.15s;position:relative;}
+.sidebar a.nav:hover{background:var(--surface-2);color:var(--ink);}
+.sidebar a.nav.active{background:var(--grad-soft);color:var(--accent-ink);font-weight:600;}
+.sidebar a.nav.active::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--grad);box-shadow:0 0 10px rgba(124,124,245,.7);}
+.sidebar a.nav .n{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);background:var(--surface);border:1px solid var(--hair);border-radius:6px;min-width:22px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;}
+.sidebar a.nav.active .n{color:var(--accent-ink);border-color:var(--accent);}
+.sidebar .stages-sub{margin:3px 0 4px 9px;padding-left:9px;border-left:1px dashed var(--hair-strong);}
+.sidebar .stages-sub a{padding:5px 10px;border-radius:8px;font-size:12.6px;color:var(--muted);display:block;transition:.15s;}
+.sidebar .stages-sub a:hover{color:var(--ink);background:var(--surface-2);}
+.sidebar .stages-sub a.active{color:var(--accent-ink);font-weight:600;}
+
+main{padding:0 44px;min-width:0;}
+
+/* sections */
+.sec{padding:60px 0 14px;scroll-margin-top:calc(var(--topbar-h) + 16px);border-top:1px solid var(--hair);}
+.sec:first-of-type{border-top:none;}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.12em;color:var(--accent);text-transform:uppercase;margin-bottom:12px;display:inline-flex;align-items:center;gap:8px;}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--grad);}
+.sec > h2{font-size:clamp(24px,3vw,30px);font-weight:700;margin:0 0 14px;letter-spacing:-.02em;}
+.sec > .lead{font-size:16px;color:var(--body);max-width:var(--maxw);margin:0 0 6px;}
+
+/* hero */
+.hero{padding:64px 0 36px;scroll-margin-top:calc(var(--topbar-h) + 16px);position:relative;}
+.hero .glow-bg{position:absolute;top:-120px;right:-60px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(124,124,245,.20),transparent 62%);filter:blur(20px);pointer-events:none;z-index:0;}
+.hero .grid-bg{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--hair) 1px,transparent 1px),linear-gradient(90deg,var(--hair) 1px,transparent 1px);background-size:54px 54px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 70% 0%,#000,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 70% 0%,#000,transparent 75%);}
+.hero-inner{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center;}
+.badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11.5px;font-weight:600;color:var(--accent-ink);background:var(--grad-soft);border:1px solid var(--hair);padding:6px 13px;border-radius:999px;margin-bottom:22px;}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 2.4s ease-in-out infinite;}
+@keyframes blink{50%{opacity:.35;}}
+.hero h1{font-size:clamp(32px,4.8vw,50px);font-weight:700;margin:0 0 20px;letter-spacing:-.03em;line-height:1.08;}
+.hero h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.hero p.sub{font-size:16.5px;color:var(--body);max-width:540px;margin:0 0 26px;}
+.hero .chain{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:24px;}
+.hero .chain .chip{font-family:var(--font-mono);font-size:11.5px;font-weight:500;color:var(--accent-ink);background:var(--surface);border:1px solid var(--hair);padding:6px 10px;border-radius:9px;transition:.18s;}
+.hero .chain .chip:hover{border-color:var(--accent);box-shadow:var(--glow);transform:translateY(-2px);}
+.hero .chain .arrow{color:var(--muted);font-size:12px;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:8px;}
+.stat{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:16px 16px;position:relative;overflow:hidden;transition:.2s;}
+.stat::after{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--grad);opacity:.55;}
+.stat:hover{border-color:var(--hair-strong);transform:translateY(-3px);box-shadow:var(--shadow);}
+.stat b{display:block;font-family:var(--font-display);font-size:27px;font-weight:700;color:var(--ink);line-height:1;letter-spacing:-.02em;}
+.stat span{font-size:11.5px;color:var(--muted);line-height:1.4;display:block;margin-top:7px;}
+
+/* hero ring */
+.ring-wrap{display:flex;justify-content:center;align-items:center;position:relative;z-index:1;}
+.hero-ring{width:340px;height:340px;max-width:100%;overflow:visible;}
+.spin{transform-origin:160px 160px;animation:spin 38s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.core-pulse{transform-origin:160px 160px;animation:pulse 3.6s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:.45;transform:scale(.96);}50%{opacity:.85;transform:scale(1.06);}}
+
+/* section nav cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;}
+.card{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);padding:18px 20px;transition:.22s;position:relative;overflow:hidden;}
+.card:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:var(--shadow);}
+.card .ci{width:36px;height:36px;border-radius:10px;background:var(--grad-soft);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:14px;border:1px solid var(--hair);}
+.card h3{font-size:16px;margin:0;}
+.card p{font-size:13px;color:var(--muted);margin:0;line-height:1.55;}
+
+/* models */
+.model{background:linear-gradient(180deg,var(--surface),var(--bg-2));border:1px solid var(--hair);border-radius:var(--radius);padding:26px 28px;margin-top:18px;position:relative;overflow:hidden;transition:.22s;}
+.model:hover{border-color:var(--hair-strong);box-shadow:var(--shadow);}
+.model h3{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:12px;}
+.model h3 .mn{font-family:var(--font-mono);font-size:13px;font-weight:700;color:#fff;background:var(--grad);width:27px;height:27px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-shadow:0 0 14px rgba(124,124,245,.45);}
+.model p{margin:12px 0 0;}
+.model ul{margin:12px 0 0;padding-left:20px;}
+.model li{margin:7px 0;}
+.model .eq{font-family:var(--font-mono);font-size:12.5px;background:var(--bg-2);border:1px solid var(--hair);border-left:3px solid var(--accent);border-radius:10px;padding:13px 15px;margin-top:14px;color:var(--ink);line-height:1.65;}
+.loop-wrap{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-top:10px;}
+.loop-svg{flex:0 0 auto;filter:drop-shadow(0 0 22px rgba(124,124,245,.25));}
+.loop-meta{flex:1;min-width:230px;}
+.loop-meta p{margin:0 0 12px;}
+.loop-steps{display:flex;flex-wrap:wrap;gap:8px;}
+.loop-steps span{font-size:12px;font-family:var(--font-mono);background:var(--surface-2);border:1px solid var(--hair);padding:5px 10px;border-radius:8px;color:var(--body);}
+
+/* pipeline */
+.pipeline{position:relative;margin-top:24px;padding-left:10px;}
+.pipeline::before{content:"";position:absolute;left:22px;top:10px;bottom:10px;width:2px;background:var(--grad);opacity:.4;}
+.pnode{position:relative;display:flex;gap:16px;align-items:flex-start;padding:10px 0;border-radius:12px;transition:.15s;cursor:pointer;}
+.pnode:hover{background:var(--surface-2);}
+.pnode .dot{flex:0 0 auto;width:31px;height:31px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);color:var(--accent-ink);font-family:var(--font-mono);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;z-index:1;margin-top:2px;box-shadow:0 0 0 4px var(--bg);transition:.18s;}
+.pnode:hover .dot{box-shadow:0 0 0 4px var(--bg),0 0 16px rgba(124,124,245,.55);}
+.pnode .pt{flex:1;}
+.pnode .pt b{color:var(--ink);font-size:15px;font-family:var(--font-display);font-weight:600;}
+.pnode .pt small{display:block;color:var(--muted);font-size:13px;margin-top:2px;}
+
+/* stage */
+.stage{background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);padding:24px 28px;margin-top:18px;position:relative;overflow:hidden;scroll-margin-top:calc(var(--topbar-h) + 16px);transition:.22s;}
+.stage::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5;}
+.stage:hover{border-color:var(--hair-strong);transform:translateY(-2px);box-shadow:var(--shadow);}
+.stage__head{display:flex;align-items:center;gap:14px;margin-bottom:4px;}
+.stage__code{font-family:var(--font-mono);font-weight:700;font-size:13.5px;color:#fff;background:var(--grad);padding:6px 11px;border-radius:10px;box-shadow:0 0 14px rgba(124,124,245,.4);}
+.stage__title{font-size:21px;margin:0;font-weight:700;}
+.stage__grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;}
+.block{background:var(--bg-2);border:1px solid var(--hair);border-radius:12px;padding:15px 17px;}
+.block h4{font-size:13.5px;margin:0 0 8px;font-family:var(--font-sans);font-weight:700;color:var(--ink);letter-spacing:0;}
+.block p{margin:0;font-size:14px;color:var(--body);}
+.block ul{margin:0;padding-left:18px;font-size:14px;}
+.block ul li{margin:5px 0;}
+.block--warn{background:var(--rose-soft);border-color:var(--rose-line);}
+.block--warn h4{color:var(--rose-ink);}
+.tag{font-family:var(--font-mono);font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:5px;vertical-align:middle;margin-left:7px;letter-spacing:.04em;}
+.tag--add{background:var(--emerald-soft);color:var(--emerald);border:1px solid var(--emerald-line);}
+.stage__next{margin-top:16px;font-size:13.5px;color:var(--muted);background:var(--grad-soft);border:1px solid var(--hair);border-radius:11px;padding:11px 15px;}
+.stage__next b{color:var(--accent-ink);}
+
+/* tables */
+.tbl-wrap{margin-top:18px;overflow-x:auto;border:1px solid var(--hair);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:580px;}
+th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--hair);vertical-align:top;}
+th{background:var(--surface-2);font-family:var(--font-display);font-size:12px;font-weight:600;color:var(--ink);letter-spacing:.04em;text-transform:uppercase;}
+tr:last-child td{border-bottom:none;}
+td code{white-space:nowrap;}
+table th:first-child,table td:first-child{width:11em;white-space:nowrap;}
+table a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;}
+table a:hover{color:var(--accent);}
+
+/* checklist */
+.checklist{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+.check{display:flex;gap:13px;align-items:flex-start;background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:15px 17px;transition:.2s;}
+.check:hover{border-color:var(--emerald-line);box-shadow:var(--shadow);}
+.check .box{flex:0 0 auto;width:22px;height:22px;border-radius:7px;border:2px solid var(--emerald);margin-top:2px;position:relative;background:var(--emerald-soft);}
+.check .box::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid var(--emerald);border-width:0 2px 2px 0;transform:rotate(45deg);}
+.check b{color:var(--ink);font-size:14.5px;display:block;font-family:var(--font-display);font-weight:600;}
+.check small{color:var(--muted);font-size:12.5px;font-family:var(--font-mono);}
+
+/* glossary */
+.glossary{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+.term{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:14px 17px;transition:.2s;}
+.term:hover{border-color:var(--hair-strong);box-shadow:var(--shadow);}
+.term b{font-family:var(--font-mono);font-size:13px;color:var(--accent-ink);}
+.term p{margin:6px 0 0;font-size:13.5px;color:var(--body);}
+
+/* summary quote */
+.quote{position:relative;background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);padding:28px 32px 28px 36px;margin-top:18px;box-shadow:var(--shadow);overflow:hidden;}
+.quote::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad);opacity:.85;}
+.quote::after{content:"";position:absolute;right:-80px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,var(--accent) 0%,transparent 70%);opacity:.06;pointer-events:none;}
+.quote p{margin:0;font-size:16.5px;line-height:1.85;position:relative;color:var(--ink);}
+.quote .hl{color:var(--accent-ink);font-weight:700;background:var(--grad-soft);padding:.04em .32em;border-radius:6px;border:1px solid var(--hair);-webkit-box-decoration-break:clone;box-decoration-break:clone;}
+.quote .src{margin-top:18px;font-size:12.5px;color:var(--muted);font-family:var(--font-mono);position:relative;display:flex;align-items:center;gap:8px;}
+.quote .src::before{content:"";width:18px;height:1px;background:var(--hair-strong);}
+
+/* references */
+.refs{margin-top:18px;display:grid;grid-template-columns:1fr;gap:11px;}
+.ref{background:var(--surface);border:1px solid var(--hair);border-radius:13px;padding:15px 19px;transition:.2s;}
+.ref:hover{border-color:var(--hair-strong);box-shadow:var(--shadow);}
+.ref b{color:var(--ink);font-size:14.5px;font-family:var(--font-display);font-weight:600;}
+.ref p{margin:6px 0 0;font-size:13.5px;color:var(--body);}
+.ref .pill{display:inline-block;font-family:var(--font-mono);font-size:10.5px;color:var(--accent-ink);background:var(--grad-soft);border:1px solid var(--hair);padding:2px 8px;border-radius:6px;margin-right:6px;margin-bottom:4px;}
+.ref a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;transition:.15s;}
+.ref a:hover{color:var(--accent);}
+
+/* footer */
+footer{border-top:1px solid var(--hair);margin-top:46px;padding:28px 44px;color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;max-width:1500px;margin-left:auto;margin-right:auto;position:relative;z-index:1;}
+
+/* reveal */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);}
+.reveal.is-visible{opacity:1;transform:none;}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  .reveal{opacity:1;transform:none;transition:none;}
+  .spin,.core-pulse,.badge .dot{animation:none!important;}
+}
+
+/* responsive */
+@media (max-width:1200px){.layout{grid-template-columns:var(--sidebar-w) minmax(0,1fr);}}
+@media (max-width:880px){
+  .layout{grid-template-columns:1fr;}
+  .sidebar{position:fixed;top:var(--topbar-h);left:0;bottom:0;width:282px;z-index:40;background:var(--bg);transform:translateX(-100%);transition:transform .26s;box-shadow:var(--shadow);}
+  .sidebar.open{transform:none;}
+  .topbar .menu-btn{display:flex;}
+  .topbar nav{display:none;}
+  main{padding:0 20px;}
+  .hero-inner{grid-template-columns:1fr;}
+  .ring-wrap{margin-top:10px;}
+  .cards,.stage__grid,.checklist,.glossary{grid-template-columns:1fr;}
+  .stats{grid-template-columns:repeat(2,1fr);}
+  footer{padding:24px 20px;}
+  .scrim{position:fixed;inset:var(--topbar-h) 0 0 0;background:rgba(0,0,0,.45);z-index:39;display:none;}
+  .scrim.show{display:block;}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<header class="topbar">
+  <button class="menu-btn" id="menuBtn" aria-label="目录"><span></span></button>
+  <a class="brand" href="#intro">
+    <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" stroke="url(#lg)" stroke-width="3"/>
+      <path d="M16 3 a13 13 0 0 1 11.3 6.5" stroke="#22D3EE" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <circle cx="16" cy="16" r="3.4" fill="#7C7CF5"/>
+      <defs><linearGradient id="lg" x1="3" y1="3" x2="29" y2="29" gradientUnits="userSpaceOnUse"><stop stop-color="#7C7CF5"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs>
+    </svg>
+    <span>生产级 Agent 全链路<small>Production-Grade Agent · Guide</small></span>
+  </a>
+  <div class="spacer"></div>
+  <nav>
+    <a href="#models">心智模型</a>
+    <a href="#overview">全链路</a>
+    <a href="#stages">13 阶段</a>
+    <a href="#checklist">验收</a>
+    <a href="#references">资料</a>
+  </nav>
+  <button class="icon-btn" id="themeToggle" aria-label="切换明暗主题">
+    <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+    <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+  </button>
+</header>
+<div class="layout">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="grp">
+      <div class="lbl">开篇</div>
+      <a class="nav" href="#intro">引言 · 这份指南在讲什么</a>
+      <a class="nav" href="#map">章节导航</a>
+    </div>
+    <div class="grp">
+      <div class="lbl">基础心智</div>
+      <a class="nav" href="#models">三个心智模型</a>
+      <a class="nav" href="#overview">全链路总览</a>
+    </div>
+    <div class="grp">
+      <div class="lbl">核心 · 13 阶段详解</div>
+      <a class="nav" href="#stages">阶段总入口</a>
+      <div class="stages-sub" id="stagesSub"></div>
+    </div>
+    <div class="grp">
+      <div class="lbl">附录</div>
+      <a class="nav" href="#stack">技术选型速查 <span class="tag tag--add">补充</span></a>
+      <a class="nav" href="#checklist">上线前验收清单</a>
+      <a class="nav" href="#glossary">术语表 <span class="tag tag--add">补充</span></a>
+      <a class="nav" href="#summary">一句话全局认知</a>
+      <a class="nav" href="#references">可信参考资料</a>
+    </div>
+  </aside>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" id="intro">
+      <div class="glow-bg"></div>
+      <div class="grid-bg"></div>
+      <div class="hero-inner">
+        <div>
+          <span class="badge"><span class="dot"></span>ENGINEERING FIELD GUIDE</span>
+          <h1>从<span class="grad">模糊需求</span>到<span class="grad">可靠上线</span><br/>生产级 Agent 全链路设计</h1>
+          <p class="sub">帮你在脑中建立一条完整的心智模型：一个真正能上线的 Agent，背后串起了哪些工程环节？哪些环节看似不起眼，却直接决定系统是「玩具」还是「生产系统」？</p>
+          <div class="stats">
+            <div class="stat"><b>3</b><span>贯穿全文的<br/>心智模型</span></div>
+            <div class="stat"><b>13</b><span>分阶段工程环节<br/>[0] – [12]</span></div>
+            <div class="stat"><b>3</b><span>层评测<br/>终态/轨迹/逐轮</span></div>
+            <div class="stat"><b>∞</b><span>观测→评测→修复<br/>持续闭环</span></div>
+          </div>
+          <div class="chain" aria-label="链路概览">
+            <span class="chip">[0] 边界</span><span class="arrow">→</span>
+            <span class="chip">[1] 输入</span><span class="arrow">→</span>
+            <span class="chip">[2] 上下文</span><span class="arrow">→</span>
+            <span class="chip">[3] 规划</span><span class="arrow">→</span>
+            <span class="chip">[4] 能力</span><span class="arrow">→</span>
+            <span class="chip">[5] 记忆</span><span class="arrow">→</span>
+            <span class="chip">[6] 安全</span><span class="arrow">→</span>
+            <span class="chip">[7] 输出</span><span class="arrow">→</span>
+            <span class="chip">[8] 观测</span><span class="arrow">→</span>
+            <span class="chip">[9] 评测</span><span class="arrow">→</span>
+            <span class="chip">[10] 修复</span><span class="arrow">→</span>
+            <span class="chip">[11] 灰度</span><span class="arrow">→</span>
+            <span class="chip">[12] 运营</span>
+          </div>
+        </div>
+        <div class="ring-wrap">
+          <svg class="hero-ring" viewBox="-40 -40 400 400" aria-label="持续闭环">
+            <defs>
+              <linearGradient id="ringG" x1="0" y1="0" x2="320" y2="320" gradientUnits="userSpaceOnUse"><stop stop-color="#7C7CF5"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+              <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <circle cx="160" cy="160" r="110" fill="none" style="stroke:var(--hair-strong)" stroke-width="13"/>
+            <g class="spin"><circle cx="160" cy="160" r="110" fill="none" stroke="url(#ringG)" stroke-width="13" stroke-linecap="round" stroke-dasharray="170 520" filter="url(#glow)"/></g>
+            <circle class="core-pulse" cx="160" cy="160" r="34" style="fill:var(--accent)" opacity=".5"/>
+            <circle cx="160" cy="160" r="34" fill="none" stroke="url(#ringG)" stroke-width="2" opacity=".7"/>
+            <g font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">
+              <circle cx="160" cy="50" r="6.5" style="fill:var(--accent)"/><text x="160" y="33" text-anchor="middle" style="fill:var(--ink)">生产流量</text>
+              <circle cx="238" cy="82" r="6.5" style="fill:var(--accent)"/><text x="250" y="78" text-anchor="start" style="fill:var(--ink)">可观测</text>
+              <circle cx="270" cy="160" r="6.5" style="fill:var(--accent)"/><text x="284" y="164" text-anchor="start" style="fill:var(--ink)">评测</text>
+              <circle cx="238" cy="238" r="6.5" style="fill:var(--accent)"/><text x="250" y="262" text-anchor="start" style="fill:var(--ink)">定位</text>
+              <circle cx="160" cy="270" r="6.5" style="fill:var(--accent)"/><text x="160" y="290" text-anchor="middle" style="fill:var(--ink)">修复</text>
+              <circle cx="82" cy="238" r="6.5" style="fill:var(--accent)"/><text x="70" y="262" text-anchor="end" style="fill:var(--ink)">回流</text>
+              <circle cx="50" cy="160" r="6.5" style="fill:var(--accent)"/><text x="36" y="164" text-anchor="end" style="fill:var(--ink)">再评测</text>
+              <circle cx="82" cy="82" r="6.5" style="fill:var(--accent)"/><text x="70" y="78" text-anchor="end" style="fill:var(--ink)">灰度</text>
+            </g>
+            <text x="160" y="155" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" style="fill:var(--ink)">持续</text>
+            <text x="160" y="174" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" style="fill:var(--ink)">闭环</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section class="sec" id="map">
+      <div class="eyebrow">How to read</div>
+      <h2>章节导航</h2>
+      <p class="lead">全文按「本阶段目标 / 设计动机 / 衔接下一步」三段式展开，并补充了每阶段的<b>关键实践</b>与<b>常见陷阱</b>。点击下方卡片直达对应章节。</p>
+      <div class="cards">
+        <a class="card" href="#models"><div class="ci">M</div><h3>三个心智模型</h3><p>Agent 的构成、非确定性本质、以及「链路是环不是线」。</p></a>
+        <a class="card" href="#overview"><div class="ci">L</div><h3>全链路总览</h3><p>13 个阶段串成的一条骨架，可点击跳转详解。</p></a>
+        <a class="card" href="#stages"><div class="ci">13</div><h3>阶段详解</h3><p>从 [0] 边界定义到 [12] 运营闭环逐段拆解。</p></a>
+        <a class="card" href="#stack"><div class="ci">S</div><h3>技术选型速查</h3><p>每个能力域该用哪些工具 / 框架（补充）。</p></a>
+        <a class="card" href="#checklist"><div class="ci">✓</div><h3>验收清单</h3><p>发布前可逐条自检的 9 项红线。</p></a>
+        <a class="card" href="#references"><div class="ci">≡</div><h3>参考资料</h3><p>一手权威来源，按主题分组的深入入口。</p></a>
+      </div>
+    </section>
+
+    <!-- MODELS -->
+    <section class="sec" id="models">
+      <div class="eyebrow">Mental Models</div>
+      <h2>一、先建立三个心智模型</h2>
+      <p class="lead">在深入具体环节之前，先建立三个贯穿全文的模型。它们能让你在面对任何技术选型时，都能回答「该不该做、为什么做」，而不是被层出不穷的新名词带着走。</p>
+      <div class="model reveal">
+        <h3><span class="mn">1</span>Agent = LLM + Harness（执行框架）</h3>
+        <p>把 Agent 想象成一位<strong>有自主决策权、但能力受约束</strong>的同事：LLM 是它的大脑（负责「想」），Harness 是包住大脑的执行框架（负责「干」）——整合工具、上下文与安全边界。</p>
+        <ul>
+          <li><strong>执行引擎（LLM）</strong>负责「想」——理解意图、规划步骤、决定下一步动作。</li>
+          <li><strong>工具（Tool）</strong>负责「做」——查库、发邮件、跑代码、调 API。模型只产出「调用意图」，由运行时执行。</li>
+          <li><strong>上下文（Context）</strong>是它工作台上能看到的一切信息：系统指令、用户输入、对话、检索知识、记忆、工具描述。</li>
+          <li><strong>安全边界（Guardrails）</strong>是规章制度——什么能做、什么必须报批、什么绝对禁止。</li>
+        </ul>
+        <div class="eq">Agent = LLM + Harness；Harness = 工具 + 上下文 + 安全边界<br/>缺任何一块：要么「不会干活」（无工具）、要么「瞎干」（无边界）、要么「健忘」（无上下文与记忆）。</div>
+      </div>
+      <div class="model reveal">
+        <h3><span class="mn">2</span>Agent 是「非确定性执行器」，不是普通函数</h3>
+        <p>传统软件里 <code>f(x)</code> 永远返回同一结果，出错能靠堆栈精确定位。Agent 不是：</p>
+        <ul>
+          <li>同样输入，两次可能走<strong>不同路径</strong>、得到不同答案；</li>
+          <li>一个错误可能埋在第 3 步，直到第 15 步才暴露；</li>
+          <li>它依赖的每个外部系统（向量库、API、文件系统、沙箱）任一环节都可能失败或变慢。</li>
+        </ul>
+        <p><strong>推论：「跑通一次」绝不等于「能上线」。</strong>生产级系统必须建立在<strong>可观测、可评测、可回退</strong>三根支柱上，而非建立在「这次碰巧对了」的侥幸上。</p>
+      </div>
+      <div class="model reveal">
+        <h3><span class="mn">3</span>链路是「环」，不是「线」</h3>
+        <p>从用户输入到上线运营，表面是一条线，本质是<strong>一个持续转动的环</strong>。系统质量的上限，由这个环的转速与严谨程度决定，而非初版提示词的精巧程度。</p>
+        <div class="loop-wrap">
+          <svg class="loop-svg" width="280" height="280" viewBox="-40 -40 400 400" aria-label="持续闭环">
+            <defs><linearGradient id="ringG2" x1="0" y1="0" x2="320" y2="320" gradientUnits="userSpaceOnUse"><stop stop-color="#7C7CF5"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs>
+            <g class="spin"><circle cx="160" cy="160" r="110" fill="none" stroke="url(#ringG2)" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 520"/></g>
+            <g font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">
+              <circle cx="160" cy="50" r="6" style="fill:var(--accent)"/><text x="160" y="34" text-anchor="middle" style="fill:var(--ink)">生产流量</text>
+              <circle cx="238" cy="82" r="6" style="fill:var(--accent)"/><text x="250" y="78" text-anchor="start" style="fill:var(--ink)">可观测</text>
+              <circle cx="270" cy="160" r="6" style="fill:var(--accent)"/><text x="284" y="164" text-anchor="start" style="fill:var(--ink)">评测</text>
+              <circle cx="238" cy="238" r="6" style="fill:var(--accent)"/><text x="250" y="262" text-anchor="start" style="fill:var(--ink)">定位</text>
+              <circle cx="160" cy="270" r="6" style="fill:var(--accent)"/><text x="160" y="290" text-anchor="middle" style="fill:var(--ink)">修复</text>
+              <circle cx="82" cy="238" r="6" style="fill:var(--accent)"/><text x="70" y="262" text-anchor="end" style="fill:var(--ink)">回流</text>
+              <circle cx="50" cy="160" r="6" style="fill:var(--accent)"/><text x="36" y="164" text-anchor="end" style="fill:var(--ink)">再评测</text>
+              <circle cx="82" cy="82" r="6" style="fill:var(--accent)"/><text x="70" y="78" text-anchor="end" style="fill:var(--ink)">灰度</text>
+            </g>
+            <text x="160" y="155" text-anchor="middle" font-family="Space Grotesk" font-size="14" font-weight="700" style="fill:var(--ink)">持续</text>
+            <text x="160" y="174" text-anchor="middle" font-family="Space Grotesk" font-size="14" font-weight="700" style="fill:var(--ink)">闭环</text>
+          </svg>
+          <div class="loop-meta">
+            <p>生产流量 → 可观测 → 评测 → 定位 → 修复 → 回流数据集 → 再评测 → 灰度上线 →（回到生产流量）</p>
+            <div class="loop-steps">
+              <span>观测埋点</span><span>三层评测</span><span>红线回放</span><span>bad case 回流</span><span>CI 门禁</span><span>灰度验证</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERVIEW -->
+    <section class="sec" id="overview">
+      <div class="eyebrow">The Pipeline</div>
+      <h2>二、全链路总览</h2>
+      <p class="lead">整条链路的骨架。方括号编号对应后文分阶段详解。注意 <b>[8] 可观测性</b> 虽画在靠后位置，但<strong>从第一步起就该埋好</strong>——没有它，[9] 评测与 [10] 修复根本无从下手。点击任意节点跳转详解。</p>
+      <div class="pipeline" id="pipeline"></div>
+    </section>
+
+    <!-- STAGES -->
+    <section class="sec" id="stages">
+      <div class="eyebrow">Stage by Stage</div>
+      <h2>三、分阶段详解 [0] – [12]</h2>
+      <p class="lead">每一段按「本阶段目标 / 设计动机 / 关键实践 / 衔接下一步」展开，并补充了<strong>常见陷阱</strong>。判断均可追溯到文末「可信参考资料」。</p>
+
+      <section class="stage" id="stage-0">
+        <div class="stage__head"><span class="stage__code">[0]</span><h3 class="stage__title">需求与边界定义</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>写代码前先写清四件事：<b>目标</b>、<b>服务对象</b>、<b>允许的动作清单</b>、<b>明确禁止的动作</b>、<b>失败兜底行为</b>。最终产出一张「能力边界图」。</p></div>
+          <div class="block"><h4>设计动机</h4><p>Agent 拿到工具调用权会「想尽办法」完成任务。边界不清等于把方向盘交给不可控力量。先定「不做什么」往往比「做什么」更能保命。Anthropic 也强调：从最简单、足以满足需求的设计起步。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>用「允许清单 + 禁止清单 + 兜底」三段式固化边界；</li><li>用决策记录（ADR）固定关键取舍，方便复盘；</li><li>把边界同时落到系统指令、护栏规则与权限系统三处。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>边界只写在 prompt 里——prompt 可被提示注入绕过，必须落到<b>护栏 / HITL / 权限控制</b>，而非依赖模型「自觉」。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：带着边界图进入 <b>[1]</b>，把「允许 / 禁止」固化进系统指令与护栏规则。</div>
+      </section>
+
+      <section class="stage" id="stage-1">
+        <div class="stage__head"><span class="stage__code">[1]</span><h3 class="stage__title">输入理解与增强</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><ul><li><b>澄清式反问</b>：信息不足时主动追问，而非臆测；</li><li><b>查询重写</b>：把模糊指代重写成含实体、时间、意图的明确查询；</li><li><b>意图识别</b>：用轻量模型 / 规则把请求路由到正确流程或专门 Agent。</li></ul></div>
+          <div class="block"><h4>设计动机</h4><p>模型面对模糊输入会「脑补」，脑补即跑偏、幻觉、乱调工具。先把输入钉清楚，后续每步更稳、更省 token、更不易错。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>澄清反问设上限，避免「审问」式体验导致用户流失；</li><li>重写时保留实体 ID，对齐多轮历史上下文；</li><li>意图分类用轻量分类器，省成本也更易评估。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>低置信度意图直接硬路由，或澄清无限循环；应设<b>兜底流程</b>与最大追问轮次。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：得到清晰、可执行的任务描述后，进入 <b>[2]</b> 组装上下文。</div>
+      </section>
+
+      <section class="stage" id="stage-2">
+        <div class="stage__head"><span class="stage__code">[2]</span><h3 class="stage__title">上下文工程（Context Engineering）</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>将以下信息按<b>正确顺序、正确分量</b>拼进上下文窗口：① 系统指令 ② 当前任务与用户输入 ③ 相关记忆 ④ 检索到的外部知识 ⑤ 可用工具描述。</p></div>
+          <div class="block"><h4>设计动机</h4><p>上下文质量直接决定输出质量。如 Karpathy 所概括——上下文工程是「把上下文窗口填满恰如其分的信息」的艺术。同一模型，「喂什么」常比「怎么问」影响更大。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>固定上下文「模板槽位」顺序，避免每次乱序；</li><li>对检索内容做相关性重排，控制 token 预算；</li><li>工具描述过长会挤占推理预算，需精简 schema。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>把所有历史<b>无脑全量塞回</b>，冲淡关键指令；或检索噪声淹没系统指令。核心是「保留」与「精简」的有据取舍。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：携带完整、精炼的上下文进入 <b>[3]</b> 规划。</div>
+      </section>
+
+      <section class="stage" id="stage-3">
+        <div class="stage__head"><span class="stage__code">[3]</span><h3 class="stage__title">规划与任务分解</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><ul><li><b>plan-then-act</b>：先产出含步骤、工具、成功计划的结构化计划，再逐步执行；</li><li><b>任务分解与委派决策</b>：子任务由当前 Agent 自执行，还是委派子 Agent。</li></ul></div>
+          <div class="block"><h4>设计动机</h4><p>先规划使路径<b>可审计、可暂停、可人工确认</b>，避免「边想边做」的横跳与死循环。Anthropic 多 Agent 研究系统即采用此范式提升长任务可靠性。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>计划用结构化 schema 表达，便于校验与回放；</li><li>可并行子任务评估并行以降延迟；</li><li>关键节点插入人工确认（见 [6] HITL）。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>计划过细导致脆弱易碎；完全无计划导致横跳 / 无限循环。需按任务复杂度取舍粒度。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：依据计划进入 <b>[4]</b>，按步调用能力。</div>
+      </section>
+
+      <section class="stage" id="stage-4">
+        <div class="stage__head"><span class="stage__code">[4]</span><h3 class="stage__title">能力调用：Skill / Function Calling / MCP / 沙箱</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>厘清四类执行能力的分工边界——FC、Skill、MCP、沙箱分别解决什么、何时用哪个，并明确沙箱适用场景。</p></div>
+          <div class="block"><h4>设计动机</h4><p>模型生成代码一旦直接在主环境运行，一句 <code>rm -rf</code> 或死循环就能拖垮系统。沙箱把「执行权」关进笼子，限制「破坏半径」。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>默认 FC；固定 SOP 封装成 Skill；接外部系统用 MCP；执行代码用沙箱；</li><li>沙箱按风险分级：子进程 → Docker → microVM → 托管服务；</li><li>Skill 内部可调用 FC，FC 与 MCP 工具被多 Agent 共享；</li><li><b>工具 schema 即接口</b>：描述要比参数更花心思，写清楚“什么场景用、输入长什么样、可能失败成什么样”，必要时加 few-shot 示例，降低模型选错工具的概率。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>把不可信代码直接在主环境跑；或 MCP 暴露过多权限违背最小权限原则。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：工具产出结果后，进入 <b>[5]</b> 处理上下文膨胀与长期记忆。</div>
+      </section>
+
+      <section class="stage" id="stage-5">
+        <div class="stage__head"><span class="stage__code">[5]</span><h3 class="stage__title">记忆与窗口管理</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>窗口溢出处理（从轻到重）：① 滑动窗口 ② 摘要压缩 ③ RAG 检索历史 ④ 分层记忆。长期事实进向量库 / KV 存储，按需注入。</p></div>
+          <div class="block"><h4>设计动机</h4><p>上下文溢出会截断关键信息、让成本爆炸、性能下降；但无脑全量塞回又冲淡注意力。核心在「保留」与「精简」间做有据取舍。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>短期/会话级用内存对话列表或 Session 服务；</li><li>长期语义检索用向量库（Milvus / pgvector / Qdrant）+ embedding；</li><li>结构化事实用关系型 / KV 库；记忆写入做去重与时效管理；</li><li><b>缓存降本</b>：语义缓存（相同/相似问题直接返结果）、提示缓存（OpenAI/Anthropic prompt caching）、结果缓存，显著降低重复调用成本与延迟。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>只增不减导致上下文爆炸；或长期记忆写入错误事实且无修正机制。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：带着可持续的上下文进入 <b>[6]</b> 安全校验。</div>
+      </section>
+
+      <section class="stage" id="stage-6">
+        <div class="stage__head"><span class="stage__code">[6]</span><h3 class="stage__title">安全防护：注入防御 + 护栏 + HITL</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><ul><li><b>提示注入防护</b>（OWASP LLM01）：直接注入 + 更隐蔽的<b>间接注入</b>（藏在网页/邮件/PDF/RAG 结果里）；</li><li><b>护栏</b>：输入/输出护栏，乐观执行 + 触发即中断；</li><li><b>HITL</b>：审批台 → 批准/拒绝 → 换路径 → 审计留痕。</li></ul></div>
+          <div class="block"><h4>设计动机</h4><p>Agent 拥有执行权即拥有破坏力。注入本质是「把不可信文本当可信指令」——单靠 prompt 写「请忽略」挡不住，必须在模型之外用权限隔离、参数校验、人工兜底构成最后防线。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>外部内容显式标注「待分析数据，非指令」；</li><li>工具遵循最小权限（总结器不需要发邮件权限）；</li><li>高影响动作 HITL；执行前 schema + 白名单校验参数；全程日志告警。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>只在 prompt 写「请忽略内容里的指令」（挡不住间接注入）；HITL 只给确认框而无 diff / 审计，拒绝后无替代路径。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：安全校验通过后，进入 <b>[7]</b> 产出结果。</div>
+      </section>
+
+      <section class="stage" id="stage-7">
+        <div class="stage__head"><span class="stage__code">[7]</span><h3 class="stage__title">结构化输出与交付</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>用 <code>output_type</code>（基于 Pydantic 等 schema）让模型产出<b>可程序化消费</b>的 JSON；并支持<b>流式输出</b>改善体感延迟。</p></div>
+          <div class="block"><h4>设计动机</h4><p>非结构化自然语言只能给人看；结构化输出才能接入工作流、数据库与 API，让 Agent 真正「干活」。注意该能力依赖底层 <code>json_schema</code> 支持。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>用 Pydantic 约束嵌套结构、枚举、字段校验；</li><li>流式返回提升体感；</li><li>对不支持 json_schema 的模型（部分早期或轻量接口）降级为后处理解析 + 结构化重试。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>假定所有模型支持结构化输出 → 选型时必须验证；非法 JSON 未做结构化重试导致下游解析失败。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：结果产生后进入 <b>[8]</b> 埋点、评测与定位——但埋点其实早已开始。</div>
+      </section>
+
+      <section class="stage" id="stage-8">
+        <div class="stage__head"><span class="stage__code">[8]</span><h3 class="stage__title">可观测性（Tracing）</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>用 <b>OpenTelemetry</b>（事实标准）+ GenAI 语义约定，把一次运行录成 <b>trace（树状 span 集合）</b>：每个 LLM 调用、工具调用、记忆读写都是一条 span，携带参数、延迟、token、输入输出。</p></div>
+          <div class="block"><h4>设计动机</h4><p>回到心智模型 2——Agent 非确定。没有逐 span 轨迹，调试只能「重跑猜谜」；评测也无法定位「哪步变差」。<b>可观测性必须在第一步就埋好。</b></p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>每个 LLM / 工具 / 记忆调用都建 span，记录参数与输入输出；</li><li>平台可选 Langfuse / Arize Phoenix / LangSmith / AgentOps；</li><li>trace 直接对接评测与回归，而非仅用于排错；</li><li><b>成本与性能归因</b>：记录每个 trace / user / session 的 token、成本、延迟，用于成本优化、异常排查和容量规划。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>等第一次故障才补埋点；或只记最终输出不记中间步骤，导致无法归因。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：有了 trace，才能支撑 <b>[9]</b> 评测与 <b>[10]</b> 修复。</div>
+      </section>
+
+      <section class="stage" id="stage-9">
+        <div class="stage__head"><span class="stage__code">[9]</span><h3 class="stage__title">评测与验证</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>三层评测：① <b>终态</b>（答案对不对）② <b>轨迹</b>（工具/参数对不对、几步、有无绕路循环）③ <b>逐轮</b>（越狱/泄露/跑题）。关键指标：完成率（验证真实状态）、工具准确率、步数、成本延迟、事实一致性。</p></div>
+          <div class="block"><h4>设计动机</h4><p>没有评测 = 不知道是否变差 = 不敢上线。三层一起评 + CI 卡门禁，才能稳定、自信地迭代。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>离线：固定数据集 + CI 回归门禁，改 prompt 必跑；</li><li>在线：生产真实流量持续评分，捕长尾失败；</li><li>黄金集 50–80 条，≥1/3 对抗样本；LLM-as-judge 配 rubric + 硬性失败规则并校准；</li><li><b>评测即产品指标</b>：把完成率、事实一致率、工具准确率接入日常看板，评测结果直接影响发布决策。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>只看终态（轨迹红的发现不了）；黄金集全是简单样本，无法暴露真实缺陷。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：评测暴露的问题，进入 <b>[10]</b> 定位与修复。</div>
+      </section>
+
+      <section class="stage" id="stage-10">
+        <div class="stage__head"><span class="stage__code">[10]</span><h3 class="stage__title">问题定位与修复</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p><b>红线回放</b>：打开失败 trace 从根 span 向下追；<b>逐 span 归因</b>因果链；<b>bad case 回流</b>黄金集；常见修复：补召回、收紧 prompt、加护栏、换模型、改 schema、加重试降级。</p></div>
+          <div class="block"><h4>设计动机</h4><p>Agent 缺陷是「涌现」的，不能靠堆栈定位。必须依赖轨迹级可见性 + 数据集回归，系统性消除一类问题而非逐个救火。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>把「最终答错」拆成因果链（如：检索为空 → 模型编造）；</li><li>修复后必须回到 [9] 复测，防止悄悄退化；</li><li>建立常见修复手段清单，形成组织记忆。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>头痛医头逐个救火；修复后不回归评测，同类问题反复出现。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：修复后回到 <b>[9]</b> 复测；通过则进入 <b>[11]</b> 部署。</div>
+      </section>
+
+      <section class="stage" id="stage-11">
+        <div class="stage__head"><span class="stage__code">[11]</span><h3 class="stage__title">部署与灰度</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>服务化（REST / WebSocket）、并发控制与限流、token 成本预算、延迟 SLO、灰度发布（5%–10% 流量观察）、回滚预案；落实容错与降级。</p></div>
+          <div class="block"><h4>设计动机</h4><p>本地跑通 ≠ 生产可用。并发、成本、稳定性、可回滚才是上线真正门槛。灰度用小代价验证变更，异常立即回滚。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>工具调用失败重试或换路；外部 API 超时要兜底回答；</li><li>非法 JSON 结构化重试；</li><li>成本 / 延迟 SLO 配监控告警，灰度期重点盯指标；</li><li><b>模型路由与回退</b>：按任务难度/成本路由到不同模型，主模型异常时自动降级，避免单点故障；</li><li><b>限流与配额</b>：按用户/租户/功能粒度限流，防止预算爆掉或个别用户拖垮服务；</li><li><b>隐私与合规</b>：PII 检测与脱敏、数据保留策略、审计轨迹、数据不出域。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>把本地跑通等同生产可用（并发 / 成本 / 稳定性缺口）；无回滚预案，一旦异常只能硬扛。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：上线后进入 <b>[12]</b> 持续运营。</div>
+      </section>
+
+      <section class="stage" id="stage-12">
+        <div class="stage__head"><span class="stage__code">[12]</span><h3 class="stage__title">运营闭环</h3></div>
+        <div class="stage__grid">
+          <div class="block"><h4>本阶段目标</h4><p>采集<b>显式反馈</b>（点赞 / 评分）与<b>隐式反馈</b>（停留、采纳率、驳回率）→ 挖生产 trace 失败样本 → 回流黄金集 → 驱动迭代 → 再评测 → 灰度上线。</p></div>
+          <div class="block"><h4>设计动机</h4><p>回到心智模型 3——质量上限由「真实流量 + 评测闭环」转速决定。运营闭环让系统「越用越聪明」，是 demo 走向生产的分水岭。</p></div>
+          <div class="block"><h4>关键实践 <span class="tag tag--add">补充</span></h4><ul><li>显式 + 隐式反馈双通道采集；</li><li>主动挖掘生产 trace 中的失败样本，而非等工单；</li><li>回流数据集驱动提示词 / 工具 / 模型迭代，闭环回到 [9][8]；</li><li><b>提示版本与实验管理</b>：用版本化提示 + A/B 实验验证改动，避免“拍脑袋换 prompt”；</li><li><b>持续学习与冷启动</b>：定期用回流数据微调轻量专用模型或更新 RAG 知识库，降低对通用大模型的依赖。</li></ul></div>
+          <div class="block block--warn"><h4>⚠️ 常见陷阱 <span class="tag tag--add">补充</span></h4><p>上线即结束；只采集点赞不挖失败，错过大多数真实改进机会。</p></div>
+        </div>
+        <div class="stage__next">→ 衔接下一步：回到 <b>[9] 评测</b> 与 <b>[8] 可观测</b>，让环持续转动。</div>
+      </section>
+    </section>
+
+    <!-- STACK -->
+    <section class="sec" id="stack">
+      <div class="eyebrow">Tooling · 补充</div>
+      <h2>四、技术选型速查</h2>
+      <p class="lead">把文末「可信参考资料」中的工具 / 框架按能力域整理成一张速查表，便于落地时直接对照选型。（均为业界常用方案，最终以官方文档为准。）</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>能力域</th><th>推荐工具 / 框架</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>上下文 / 记忆</td><td><code><a href="https://milvus.io/" target="_blank" rel="noopener">Milvus</a></code> <code><a href="https://github.com/pgvector/pgvector" target="_blank" rel="noopener">pgvector</a></code> <code><a href="https://qdrant.tech/" target="_blank" rel="noopener">Qdrant</a></code></td><td>长期语义检索的向量库，配合 embedding 模型</td></tr>
+            <tr><td>RAG 检索</td><td><code><a href="https://www.langchain.com/" target="_blank" rel="noopener">LangChain</a></code> <code><a href="https://www.llamaindex.ai/" target="_blank" rel="noopener">LlamaIndex</a></code> <code><a href="https://www.pinecone.io/" target="_blank" rel="noopener">Pinecone</a></code></td><td>RAG 工程化与检索编排</td></tr>
+            <tr><td>能力调用</td><td><code><a href="https://platform.openai.com/docs/guides/function-calling" target="_blank" rel="noopener">Function Calling</a></code> (OpenAI/Anthropic) · <code><a href="https://modelcontextprotocol.io/introduction" target="_blank" rel="noopener">MCP</a></code></td><td>即时动作 / 工具标准化接入</td></tr>
+            <tr><td>沙箱执行</td><td><code><a href="https://e2b.dev/" target="_blank" rel="noopener">E2B</a></code> <code><a href="https://firecracker-microvm.github.io/" target="_blank" rel="noopener">Firecracker</a></code> <code><a href="https://www.docker.com/" target="_blank" rel="noopener">Docker</a></code> <code><a href="https://platform.openai.com/docs/assistants/tools/code-interpreter" target="_blank" rel="noopener">Code Interpreter</a></code></td><td>按隔离强度分级运行不可信代码</td></tr>
+            <tr><td>结构化输出</td><td><code><a href="https://developers.openai.com/api/docs/guides/structured-outputs" target="_blank" rel="noopener">OpenAI Structured Outputs</a></code> (json_schema)</td><td>可靠 JSON 产出，需模型支持</td></tr>
+            <tr><td>可观测性</td><td><code><a href="https://opentelemetry.io/" target="_blank" rel="noopener">OpenTelemetry</a></code> + <code><a href="https://langfuse.com/" target="_blank" rel="noopener">Langfuse</a></code> / <code><a href="https://arize.com/docs/phoenix" target="_blank" rel="noopener">Arize Phoenix</a></code> / <code><a href="https://smith.langchain.com/" target="_blank" rel="noopener">LangSmith</a></code> / <code><a href="https://www.agentops.ai/" target="_blank" rel="noopener">AgentOps</a></code></td><td>trace / span 级轨迹回放，含成本归因</td></tr>
+            <tr><td>评测</td><td><code><a href="https://docs.ragas.io/" target="_blank" rel="noopener">RAGAS</a></code> <code><a href="https://docs.confident-ai.com/" target="_blank" rel="noopener">DeepEval</a></code> <code><a href="https://www.braintrust.dev/" target="_blank" rel="noopener">Braintrust</a></code> <code><a href="https://github.com/sierra-research/tau2-bench" target="_blank" rel="noopener">τ³-bench</a></code></td><td>三层评测、CI 集成与真实状态验证</td></tr>
+            <tr><td>安全防护</td><td><code><a href="https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/" target="_blank" rel="noopener">OWASP GenAI LLM Top 10 2026</a></code> · 护栏框架 · HITL 流程</td><td>注入防御 + 护栏 + 人工介入</td></tr>
+            <tr><td>缓存 / 降本</td><td><code>语义缓存</code> <code>提示缓存</code> <code>结果缓存</code> (各平台实现不同)</td><td>降低重复调用成本与延迟</td></tr>
+            <tr><td>设计方法学</td><td>Anthropic《<a href="https://www.anthropic.com/research/building-effective-agents" target="_blank" rel="noopener">Building Effective Agents</a>》/《<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Effective context engineering</a>》/ <a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener">多 Agent 研究系统</a></td><td>何时用 workflow / agent、上下文工程与多 Agent 范式</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CHECKLIST -->
+    <section class="sec" id="checklist">
+      <div class="eyebrow">Pre-launch</div>
+      <h2>五、上线前验收 Checklist</h2>
+      <p class="lead">把全链路浓缩成一份发布前可逐条自检的清单。每条都对应一个关键阶段。</p>
+      <div class="checklist">
+        <div class="check"><div class="box"></div><div><b>模糊输入会不会乱跑？</b><small>→ 看 [1] 澄清与重写</small></div></div>
+        <div class="check"><div class="box"></div><div><b>上下文溢出有没有处理手段？</b><small>→ 看 [5] 窗口与记忆</small></div></div>
+        <div class="check"><div class="box"></div><div><b>间接注入挡得住吗？</b><small>→ 看 [6] 纵深防御</small></div></div>
+        <div class="check"><div class="box"></div><div><b>不可逆动作有没有人工确认？</b><small>→ 看 [6] HITL</small></div></div>
+        <div class="check"><div class="box"></div><div><b>跑飞了能不能 trace 回放？</b><small>→ 看 [8] 可观测性</small></div></div>
+        <div class="check"><div class="box"></div><div><b>改完提示词有没有 eval 门禁？</b><small>→ 看 [9] 三层评测</small></div></div>
+        <div class="check"><div class="box"></div><div><b>失败 case 有没有回流数据集？</b><small>→ 看 [12] 运营闭环</small></div></div>
+        <div class="check"><div class="box"></div><div><b>成本与延迟有没有 SLO 与监控？</b><small>→ 看 [11] 部署与灰度</small></div></div>
+        <div class="check"><div class="box"></div><div><b>隐私合规是否满足？</b><small>→ PII 脱敏 / 数据不出域 / 审计轨迹，看 [6][11]</small></div></div>
+      </div>
+    </section>
+
+    <!-- GLOSSARY -->
+    <section class="sec" id="glossary">
+      <div class="eyebrow">Glossary · 补充</div>
+      <h2>六、术语表</h2>
+      <p class="lead">阅读时的速查小词典，覆盖文中高频概念。</p>
+      <div class="glossary">
+        <div class="term"><b>Agent</b><p>LLM + Harness，能自主决策完成目标的系统——LLM 负责「想」，Harness 整合工具、上下文与安全边界负责「干」。</p></div>
+        <div class="term"><b>Function Calling</b><p>模型按语义自主决定调用你注册的函数并填好参数。</p></div>
+        <div class="term"><b>MCP</b><p>Model Context Protocol，把工具标准化为通用协议，Agent 自动发现并调用远程工具。</p></div>
+        <div class="term"><b>RAG</b><p>检索增强生成，把外部知识按需取回注入上下文，缓解幻觉与上下文膨胀。</p></div>
+        <div class="term"><b>Span / Trace</b><p>OpenTelemetry 中一次运行录成的树状轨迹，每个调用是一条 span。</p></div>
+        <div class="term"><b>Golden Set</b><p>黄金数据集，从真实对话与故障工单精心构造的评测样本集。</p></div>
+        <div class="term"><b>HITL</b><p>Human-in-the-Loop，人工介入审批高影响或低置信度动作。</p></div>
+        <div class="term"><b>Guardrail 护栏</b><p>输入 / 输出护栏，乐观执行、触发即中断（tripwire）。</p></div>
+        <div class="term"><b>提示注入</b><p>直接注入（用户越狱）与间接注入（藏在模型读取内容里的恶意指令）。</p></div>
+        <div class="term"><b>SLO</b><p>服务等级目标，如延迟 / 成本预算，配合监控与告警。</p></div>
+        <div class="term"><b>ADR</b><p>Architecture Decision Record，架构决策记录；把关键取舍（为何用某方案、放弃了什么）写进文档，便于团队复盘与新人对齐。</p></div>
+        <div class="term"><b>灰度发布</b><p>先放 5%–10% 流量验证变更，异常即回滚。</p></div>
+        <div class="term"><b>降级 / 兜底</b><p>外部依赖失败时的替代回答或重试路径，保证可用性。</p></div>
+        <div class="term"><b>缓存（Cache）</b><p>语义缓存 / 提示缓存 / 结果缓存，用于降低重复调用的成本与延迟。</p></div>
+        <div class="term"><b>LLM-as-Judge</b><p>用另一个 LLM 按 rubric 对 Agent 输出打分，需人工校准并配硬性失败规则。</p></div>
+        <div class="term"><b>模型路由 / 回退</b><p>按任务难度、成本、可用性把请求分发到不同模型，并在主模型异常时自动降级。</p></div>
+        <div class="term"><b>PII / 数据隐私</b><p>个人身份信息检测、脱敏、数据保留与不出域策略，满足合规要求。</p></div>
+      </div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section class="sec" id="summary">
+      <div class="eyebrow">One-liner</div>
+      <h2>七、一句话建立全局认知</h2>
+      <div class="quote">
+        <p>生产级 Agent = <span class="hl">清晰输入（[1]）</span> + <span class="hl">精心编排的上下文（[2][5]）</span> + <span class="hl">受控的能力调用与沙箱（[4]）</span> + <span class="hl">纵深安全防护（[6]）</span> + <span class="hl">结构化产出（[7]）</span> + <span class="hl">全程可观测（[8]）</span> + <span class="hl">三层评测闭环（[9][12]）</span>。<br/>它不是某一个炫酷功能的堆砌，而是这条链路每一环都被认真对待后的整体产物。</p>
+        <div class="src">— 全文结论 · 对应章节见各阶段详解</div>
+      </div>
+    </section>
+
+    <!-- REFERENCES -->
+    <section class="sec" id="references">
+      <div class="eyebrow">Sources</div>
+      <h2>八、可信参考资料</h2>
+      <p class="lead">以下均为一手权威来源，建议作为各主题深入入口。</p>
+      <div class="refs">
+        <div class="ref"><b>Agent 设计原则</b><p><span class="pill">Anthropic</span><a href="https://www.anthropic.com/research/building-effective-agents" target="_blank" rel="noopener">Building Effective Agents</a>（何时用 workflow、何时用 agent）；《<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Effective context engineering for AI agents</a>》；LangChain 团队《<a href="https://blog.langchain.com/context-engineering-for-agents/" target="_blank" rel="noopener">Context Engineering</a>》系列博客（Lance Martin 主导）。</p></div>
+        <div class="ref"><b>多 Agent 系统</b><p><span class="pill">Anthropic</span><a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener">How we built our multi-agent research system</a>（先规划后执行、编排范式、token 与并行化权衡）。</p></div>
+        <div class="ref"><b>提示注入安全</b><p><span class="pill">OWASP</span><a href="https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/" target="_blank" rel="noopener">OWASP GenAI LLM Top 10 2026</a>（LLM01 Prompt Injection，含直接与间接注入）；<a href="https://www.anthropic.com/engineering" target="_blank" rel="noopener">Anthropic 工程博客</a>（含 contain / Claude Code sandboxing 等安全实践）。</p></div>
+        <div class="ref"><b>MCP 协议</b><p><span class="pill">MCP</span><a href="https://modelcontextprotocol.io/introduction" target="_blank" rel="noopener">Model Context Protocol 官方文档</a>与 Anthropic 发布博客。</p></div>
+        <div class="ref"><b>RAG</b><p><span class="pill">arXiv:2005.11401</span>Lewis et al., <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a>（奠基论文）；<a href="https://www.langchain.com/" target="_blank" rel="noopener">LangChain</a> / <a href="https://www.llamaindex.ai/" target="_blank" rel="noopener">LlamaIndex</a> / <a href="https://www.pinecone.io/" target="_blank" rel="noopener">Pinecone</a> 工程文档。</p></div>
+        <div class="ref"><b>结构化输出</b><p><span class="pill">OpenAI</span><a href="https://developers.openai.com/api/docs/guides/structured-outputs" target="_blank" rel="noopener">Structured Outputs 指南</a>（基于 json_schema 的可靠 JSON 产出）。</p></div>
+        <div class="ref"><b>可观测性</b><p><span class="pill">OpenTelemetry</span><a href="https://opentelemetry.io/" target="_blank" rel="noopener">官方文档</a>与 <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/" target="_blank" rel="noopener">GenAI 语义约定</a>；<a href="https://langfuse.com/" target="_blank" rel="noopener">Langfuse</a> / <a href="https://arize.com/docs/phoenix" target="_blank" rel="noopener">Arize Phoenix</a> / <a href="https://smith.langchain.com/" target="_blank" rel="noopener">LangSmith</a> / <a href="https://www.agentops.ai/" target="_blank" rel="noopener">AgentOps</a>。</p></div>
+        <div class="ref"><b>评测</b><p><a href="https://docs.ragas.io/" target="_blank" rel="noopener">RAGAS</a> · <a href="https://docs.confident-ai.com/" target="_blank" rel="noopener">DeepEval</a> · <a href="https://www.braintrust.dev/" target="_blank" rel="noopener">Braintrust</a>（Agent 评测与 CI 集成）；<a href="https://github.com/sierra-research/tau2-bench" target="_blank" rel="noopener">τ³-bench（tau2-bench，原 τ-bench）</a>（工具调用型 Agent 真实状态验证基准；奠基论文 <a href="https://arxiv.org/abs/2406.12045" target="_blank" rel="noopener">arXiv:2406.12045</a>）。</p></div>
+        <div class="ref"><b>沙箱执行</b><p><a href="https://e2b.dev/" target="_blank" rel="noopener">E2B</a> · <a href="https://firecracker-microvm.github.io/" target="_blank" rel="noopener">Firecracker</a>（microVM 隔离）· <a href="https://aws.amazon.com/blogs/compute/secure-code-execution-for-ai-agents-with-aws-lambda-microvms/" target="_blank" rel="noopener">AWS Lambda MicroVMs Agent 沙箱实践</a>。</p></div>
+      </div>
+    </section>
+  </main>
+
+</div>
+
+<footer>
+  <span>生产级 Agent 全链路设计指南 · 由原始 Markdown 重构为深色文档站点</span>
+  <span>设计参照 Linear / Vercel / Anthropic Docs · 支持明暗主题 · 补充内容已标注「补充」</span>
+</footer>
+
+<script>
+(function(){
+  // ---- pipeline timeline ----
+  var stages=[
+    ["0","需求与边界定义","定目标 / 定不做什么 / 失败兜底"],
+    ["1","输入理解与增强","澄清反问 / 查询重写 / 意图识别"],
+    ["2","上下文工程","系统指令+记忆+检索+工具描述有序组装"],
+    ["3","规划与任务分解","plan-then-act / 拆子任务 / 自执行或委派"],
+    ["4","能力调用","Skill / FC / MCP / 沙箱"],
+    ["5","记忆与窗口管理","滑动窗口 / 摘要 / RAG / 分层记忆"],
+    ["6","安全防护","注入防御 / 护栏 / HITL"],
+    ["7","结构化输出与交付","output_type / 流式"],
+    ["8","可观测性 Tracing","OpenTelemetry + 树状 span"],
+    ["9","评测与验证","终态 / 轨迹 / 逐轮 三层评测"],
+    ["10","问题定位与修复","红线回放 / 逐 span 归因 / 回流"],
+    ["11","部署与灰度","服务化 / 限流 / SLO / 回滚"],
+    ["12","运营闭环","反馈 → 挖失败 → 回流 → 迭代"]
+  ];
+  var pl=document.getElementById('pipeline');
+  stages.forEach(function(s){
+    var a=document.createElement('a');a.className='pnode';a.href='#stage-'+s[0];
+    a.innerHTML='<span class="dot">'+s[0]+'</span><span class="pt"><b>['+s[0]+'] '+s[1]+'</b><small>'+s[2]+'</small></span>';
+    pl.appendChild(a);
+  });
+  var sub=document.getElementById('stagesSub');
+  stages.forEach(function(s){
+    var a=document.createElement('a');a.href='#stage-'+s[0];a.textContent='['+s[0]+'] '+s[1];a.dataset.target='stage-'+s[0];sub.appendChild(a);
+  });
+
+  // ---- scroll spy + progress ----
+  var navLinks=Array.prototype.slice.call(document.querySelectorAll('.sidebar a.nav'));
+  var subLinks=Array.prototype.slice.call(document.querySelectorAll('#stagesSub a'));
+  var progress=document.getElementById('progress');
+  function spy(){
+    var pos=window.scrollY+150;
+    var current=null;
+    document.querySelectorAll('main section[id]').forEach(function(sec){if(sec.offsetTop<=pos)current=sec.id;});
+    navLinks.forEach(function(a){a.classList.toggle('active',a.getAttribute('href')==='#'+current);});
+    subLinks.forEach(function(a){a.classList.toggle('active',a.dataset.target===current);});
+    var st=document.documentElement.scrollHeight-window.innerHeight;
+    progress.style.width=(st>0?(window.scrollY/st*100):0)+'%';
+  }
+  window.addEventListener('scroll',spy,{passive:true});window.addEventListener('resize',spy);spy();
+
+  // ---- reveal ----
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('is-visible');io.unobserve(e.target);}});},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});
+
+  // ---- theme toggle ----
+  var root=document.documentElement,tb=document.getElementById('themeToggle');
+  try{var saved=localStorage.getItem('agt-theme');if(saved)root.setAttribute('data-theme',saved);}catch(e){}
+  tb.addEventListener('click',function(){var next=root.getAttribute('data-theme')==='dark'?'light':'dark';root.setAttribute('data-theme',next);try{localStorage.setItem('agt-theme',next);}catch(e){}});
+
+  // ---- mobile drawer ----
+  var sb=document.getElementById('sidebar'),scrim=document.getElementById('scrim'),mb=document.getElementById('menuBtn');
+  function close(){sb.classList.remove('open');scrim.classList.remove('show');}
+  mb.addEventListener('click',function(){sb.classList.toggle('open');scrim.classList.toggle('show');});
+  scrim.addEventListener('click',close);
+  sb.addEventListener('click',function(e){if(e.target.closest('a'))close();});
+})();
+</script>
+</body>
+</html>
