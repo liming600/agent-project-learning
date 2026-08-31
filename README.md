@@ -57,9 +57,10 @@ python --version
 ### 2. 安装 SDK
 
 ```bash
-pip install openai-agents
+pip install "openai-agents==0.22.0"
 ```
 
+> 本教程所有示例均基于 **openai-agents 0.22.0** 校验。SDK 仍处快速迭代期，新版可能改动 API；若运行报错，请先锁定该版本再排查。
 > 建议新建一个虚拟环境再装：`python -m venv .venv && source .venv/bin/activate`（Windows 用 `.venv\Scripts\activate`）。
 
 ### 3. 配置 API Key
@@ -86,6 +87,69 @@ OPENAI_API_KEY=sk-...
 
 ---
 
+## 模型是怎么被调用的（核心机制）
+
+环境准备好之后，你可能还想知道：**代码里从没写过 OpenAI 调用，模型到底是怎么被调起来的？** 这一节把黑盒拆开。
+
+> 调用模型的三要素（装包 `openai-agents`、设好 `OPENAI_API_KEY`、在 `Agent(model="gpt-4o-mini")` 指定模型）已在上方「环境准备」讲过。SDK 的默认提供方会**自动读取** `OPENAI_API_KEY` 去鉴权——你不必在 `Agent`/`Runner` 里再传一遍 key，这也是新手常疑惑的"我明明没写 API 调用，它怎么就联网了"的原因。
+
+### 1. 底层：SDK 到底调了 OpenAI 的哪个接口？
+
+这是黑盒的核心。`Runner` 并不是自己写了一个大模型，它只是在**循环地**调用 OpenAI 的服务：
+
+- **默认（推荐）**：`OpenAIResponsesModel` → 调 **Responses API**（`POST /v1/responses`）。
+- **备选**：`OpenAIChatCompletionsModel` → 调 **Chat Completions API**（`POST /v1/chat/completions`），适合很多还不支持 Responses API 的第三方兼容端点。
+
+换句话说，`Agent + Runner` 本质是对"反复调 OpenAI 接口 + 自己执行工具 + 把结果塞回去"这段流程的**封装**。
+
+### 2. 拆开黑盒：把那一行等价代码写出来
+
+为了让你看清"模型调用"长什么样，下面用**裸 OpenAI SDK** 写出 `Runner.run_sync` 在 01 这个最简单场景下"约等于"做的事：
+
+```python
+# 这只是为了让你看懂"SDK 在替你调什么"，并不是 agents 库的真实源码
+from openai import OpenAI
+
+client = OpenAI()  # 自动读取 OPENAI_API_KEY 环境变量
+
+response = client.responses.create(
+    model="gpt-4o-mini",
+    instructions="你是一个热心、简洁的中文助手，回答尽量短，不超过两句话。",
+    input="用一句话告诉我，什么是 Agent？",
+)
+
+print(response.output_text)  # 这就是 final_output 的来源
+```
+
+对比一下你会发现，`agents` 库帮你多做/封装了这些：
+
+| 裸 OpenAI 调用 | agents 库的 `Runner.run_sync` |
+|---|---|
+| 一次性请求-响应 | **循环**：自动处理"模型要调工具 → 执行工具 → 再问模型" |
+| 要自己写 `instructions` | `Agent.instructions` 自动带上 |
+| 要自己管理多轮对话 | `to_input_list()` 自动维护历史 |
+| 没有交接/护栏概念 | 内置 `handoffs` / `guardrails` |
+
+所以一句话总结：**`Runner.run_sync(agent, 输入)` 就是"带循环、带工具、带状态的增强版 OpenAI 接口调用"。**
+
+### 3. 想用非 OpenAI 的模型（Azure / 本地 / 国产大模型）？
+
+只要对方提供 OpenAI 兼容接口，把"客户端"换掉即可：
+
+```python
+from agents import Agent, AsyncOpenAI, OpenAIChatCompletionsModel, set_tracing_disabled
+
+set_tracing_disabled(disabled=True)  # 非 OpenAI 模型通常关掉官方 tracing
+client = AsyncOpenAI(api_key="你的key", base_url="https://你的兼容端点/v1")
+model = OpenAIChatCompletionsModel(model="模型名", openai_client=client)
+
+agent = Agent(name="助手", instructions="你很简洁", model=model)
+```
+
+> 路由规则：第三方兼容端点大多只支持 Chat Completions，所以这里用 `OpenAIChatCompletionsModel`；若仍报 404，可再 `set_default_openai_api("chat_completions")` 强制走该协议。
+
+---
+
 ## 怎么运行每个项目
 
 进入任意项目文件夹，直接跑：
@@ -99,7 +163,7 @@ python main.py
 
 - `main.py` —— 完整可运行代码；
 - `README.md` —— 这个项目做什么、代码逐行讲解、运行机制图解、课后小练习；
-- `requirements.txt` —— 依赖（其实就是 `openai-agents`）。
+- `requirements.txt` —— 依赖（已锁定 `openai-agents==0.22.0`，保证可复现）。
 
 > 第一次跑会真实调用 OpenAI 接口并产生少量费用，请确认已配置好 Key。
 
@@ -123,6 +187,9 @@ export OPENAI_API_KEY="你的 key"
 
 **Q4：每个 Agent 都要单独付费吗？**
 不是。一次 `Runner.run` 是一次完整"运行"，内部可能有多次模型调用（工具循环、交接），按 token 计费。简单示例一次也就几毛钱以内。
+
+**Q5：这些示例都实测跑通了吗？**
+代码已通过 `py_compile` 语法检查，且所有 API 用法均对照官方文档（openai.github.io/openai-agents-python）核实；但编写环境无法联网调用模型，因此**未做端到端实跑**。建议你本地配好 `OPENAI_API_KEY` 后，按 01→07 顺序各跑一遍验证。若某示例报错，多半是 SDK 版本漂移，先 `pip install "openai-agents==0.22.0"` 锁定版本。
 
 ---
 

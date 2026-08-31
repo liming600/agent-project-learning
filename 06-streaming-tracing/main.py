@@ -1,37 +1,35 @@
-"""06 - 流式输出（Streaming）+ 链路追踪（Tracing）。
-
-流式：用 run_streamed + stream_events 逐字把模型输出"吐"出来，
-体验像 ChatGPT 那样一个字一个字蹦出来的效果。
-追踪：Agents SDK 默认会把这次运行的每一步（调了啥工具、转给谁、模型怎么想）
-自动记录下来，可在 OpenAI 平台的 Traces 页面回看。
-"""
-
 import asyncio
 from openai.types.responses import ResponseTextDeltaEvent
-from agents import Agent, Runner
+from agents import Agent, Runner, function_tool
+
+
+@function_tool
+def get_weather(city: str) -> str:
+    """查询指定城市的当前天气（示例用假数据，真实场景可换成天气 API）。"""
+    # 用假数据避免联网依赖；真实项目把下面这行换成 requests 调天气接口
+    db = {"北京": "晴，22℃", "上海": "多云，25℃", "广州": "小雨，28℃"}
+    return db.get(city, f"{city}：天气未知")
 
 
 async def main():
     agent = Agent(
-        name="说书人",
-        instructions="你是一个会把故事讲得绘声绘色的中文说书人。",
+        name="天气说书人",
+        instructions="你是一个会结合实时天气讲故事的中文说书人；当用户的问题涉及某个城市的天气时，先调用 get_weather 查询，再据此讲一个 100 字内的温暖小故事。",
         model="gpt-4o-mini",
+        tools=[get_weather],
     )
 
-    # 1) run_streamed 返回「流式结果对象」，模型边生成边把事件推给你。
     result = Runner.run_streamed(
         agent,
-        input="用 100 字讲一个关于小猫的温暖小故事。",
+        input="北京现在天气怎么样？顺便用 100 字讲个贴合天气的小故事。",
     )
 
-    # 2) 遍历事件流：原始响应事件里藏着「文本增量（delta）」。
     print("故事开始 ▶\n")
     async for event in result.stream_events():
         if event.type == "raw_response_event":
             if isinstance(event.data, ResponseTextDeltaEvent):
                 print(event.data.delta, end="", flush=True)
 
-    # 3) 事件流消费完后，result 里就有完整结果了。
     print("\n\n—— 流式结束 ——")
     print("完整文本：", result.final_output)
 
