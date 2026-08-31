@@ -12,6 +12,10 @@ OpenAI Agents SDK 是 OpenAI 官方的极简多智能体框架，核心只有 **
 | **Guardrail（护栏）** | 在跑之前/之后做安全检查，越界就喊停 | 05 |
 | **Tracing（追踪）** | 内置的"运行录像"，全程可观测 | 06 |
 
+> 📌 **进阶专题（08–12）**：在四原语之上，本仓库还用 5 个独立项目讲解生产化必备能力——
+> **MCP 工具接入（08）**、**沙箱执行（09）**、**RAG 检索（10）**、**结构化输出进阶（11）**、**深度多 Agent 编排（12）**。
+> 它们把"工具 / 护栏 / Tracing"升级成"接外部系统 / 安全执行代码 / 接私有知识 / 强类型产出 / 多 Agent 协作"的真实场景。
+
 本仓库不追求一次讲完所有高级特性，而是 **每个项目解决一个核心概念**，让你边读边跑、看懂"背后到底发生了什么"。
 
 ---
@@ -38,8 +42,13 @@ OpenAI Agents SDK 是 OpenAI 官方的极简多智能体框架，核心只有 **
 | 05 | `05-guardrails` | 输入护栏：拦截越界请求（tripwire） | ★★★ |
 | 06 | `06-streaming-tracing` | 流式输出 + 内置链路追踪 | ★★★ |
 | 07 | `07-context-session` | 共享上下文 + 多轮记忆（context / history） | ★★★ |
+| 08 | `08-mcp-integration` | MCP 工具接入：把外部系统能力接进 Agent | ★★★ |
+| 09 | `09-sandbox-execution` | 沙箱执行：让 Agent 安全地自己写代码并运行 | ★★★ |
+| 10 | `10-rag-retrieval` | RAG 检索增强：让 Agent 基于私有知识作答 | ★★★★ |
+| 11 | `11-structured-output-advanced` | 结构化输出进阶：嵌套强类型、可程序化消费 | ★★★★ |
+| 12 | `12-multi-agent-orchestration` | 深度多 Agent 编排：Supervisor 协调专家流水线 | ★★★★★ |
 
-> 学完 01–02 你已经掌握"单 Agent 怎么跑"；03–04 是多 Agent 协作；05–07 是生产化必备的安全、体验与状态。
+> 学完 01–02 你已经掌握"单 Agent 怎么跑"；03–04 是多 Agent 协作；05–07 是生产化必备的安全、体验与状态。**08–12 是把这些能力用于真实系统的进阶专题**：从"接外部工具(MCP)"到"安全执行代码(沙箱)"、从"接私有知识(RAG)"到"强类型产出(结构化)"，最后用"多 Agent 编排"把前面全部串成一条流水线。
 
 ---
 
@@ -84,7 +93,7 @@ OPENAI_API_KEY=sk-...
 
 本教程示例统一使用 `gpt-4o-mini`（便宜、快、够用）。想换更强的模型，把代码里的 `model="gpt-4o-mini"` 改成例如 `gpt-4o`、`gpt-4.1` 等即可。
 
-> **模型兼容性**：教程代码已用 OpenAI 官方 API 接口语义校验，并用 DeepSeek 等第三方兼容接口做过部分实测。第三方模型通常能跑通 01/02/04/06/07，但 **05（结构化输出 `output_type`）可能因不支持 `json_schema` 而报错**，**03（嵌套 Agent）在 Chat Completions 路径下会抛 `Hosted tools are not supported` 错误、需改用 OpenAI 官方模型**。最稳的教程体验仍建议用 OpenAI 官方模型。
+> **模型兼容性**：教程代码已用 OpenAI 官方 API 接口语义校验，并用 DeepSeek 等第三方兼容接口做过部分实测。第三方模型通常能跑通 01/02/04/06/07/09/10，但 **05 与 11（结构化输出 `output_type`）可能因不支持 `json_schema` 而报错**、**03 与 12（嵌套 Agent / agents-as-tools）在 Chat Completions 路径下会抛 `Hosted tools are not supported` 错误**——后两者都需改用 OpenAI 官方模型。最稳的教程体验仍建议用 OpenAI 官方模型。
 
 ---
 
@@ -193,11 +202,21 @@ export OPENAI_API_KEY="你的 key"
 
 ## 推荐后续主题
 
-- MCP 工具接入（`mcp_servers`）
-- 结构化输出（`output_type` + Pydantic）
-- 会话持久化（Session / `previous_response_id`）
-- 多 Agent 监督者模式（Supervisor）
-- 接 Langfuse / OpenTelemetry 做自定义追踪
+以下专题本仓库已用独立项目讲解，可直接进对应文件夹：
+
+- ✅ MCP 工具接入 → `08-mcp-integration`
+- ✅ 沙箱执行 → `09-sandbox-execution`
+- ✅ RAG 检索增强 → `10-rag-retrieval`
+- ✅ 结构化输出进阶 → `11-structured-output-advanced`
+- ✅ 多 Agent 监督者模式（Supervisor）→ `12-multi-agent-orchestration`
+
+继续深入可探索这些方向：
+
+- 会话持久化（Session / `previous_response_id` / `OpenAIConversationsSession`）
+- 接 Langfuse / OpenTelemetry 做自定义追踪与可观测
+- 计算机操作（`ComputerTool`）、代码解释器（`CodeInterpreterTool`）
+- 评测与回归（eval / datasets，保证改动不退化）
+- 生产部署：并发、限速、超时重试、优雅降级
 
 ---
 
