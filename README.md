@@ -85,7 +85,7 @@ OPENAI_API_KEY=sk-...
 
 本教程示例统一使用 `gpt-4o-mini`（便宜、快、够用）。想换更强的模型，把代码里的 `model="gpt-4o-mini"` 改成例如 `gpt-4o`、`gpt-4.1` 等即可。
 
-> **模型兼容性**：教程代码已用 OpenAI 官方 API 接口语义校验，并用 DeepSeek 等第三方兼容接口做过部分实测。第三方模型通常能跑通 01/02/04/06/07，但 **05（结构化输出 `output_type`）可能因不支持 `json_schema` 而报错**，**03（嵌套 Agent）可能更慢或偶发卡死**。最稳的教程体验仍建议用 OpenAI 官方模型。
+> **模型兼容性**：教程代码已用 OpenAI 官方 API 接口语义校验，并用 DeepSeek 等第三方兼容接口做过部分实测。第三方模型通常能跑通 01/02/04/06/07，但 **05（结构化输出 `output_type`）可能因不支持 `json_schema` 而报错**，**03（嵌套 Agent）在 Chat Completions 路径下会抛 `Hosted tools are not supported` 错误、需改用 OpenAI 官方模型**。最稳的教程体验仍建议用 OpenAI 官方模型。
 
 ---
 

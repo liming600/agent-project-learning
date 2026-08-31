@@ -86,7 +86,7 @@ if __name__ == "__main__":
     main()
 ```
 
-> **性能提示**：本项目在主编 Agent 内部**嵌套调用**了两次 `Runner.run_sync`（研究员、写手各一次）。OpenAI 模型上通常几秒内完成；部分第三方兼容模型在嵌套调用时可能更慢，甚至偶发卡死。如果运行时间过长，请换用 OpenAI 官方模型，或把子 Agent 改成普通函数工具（而非嵌套 Agent）。
+> **兼容性提示（重要）**：本项目在主编 Agent 内部**嵌套调用**了两次 `Runner.run`（研究员、写手各一次），这是 SDK 官方的 **Agent-as-Tool** 标准写法。在 **OpenAI 官方模型**（默认 Responses API，即 `model="gpt-4o-mini"`）下可正常运行；但当你通过 `OpenAIChatCompletionsModel` 接入**第三方兼容模型**（如 DeepSeek）时，SDK 0.22.0 会在工具转换阶段抛出 `Hosted tools are not supported with the ChatCompletions API`。因此**本例建议用 OpenAI 官方模型运行**。嵌套调用本身没有写错，是 SDK 在 Chat Completions 路径下的限制。
 
 ---
 
