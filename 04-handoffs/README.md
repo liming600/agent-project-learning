@@ -56,7 +56,13 @@ triage = Agent(
         "退款退货转「退款专员」。"
     ),
     model="gpt-4o-mini",
-    handoffs=[chinese_agent, english_agent, handoff(refund_agent)],
+    # 中文 Agent name 会被 SDK 自动转成 transfer_to_xxx 的工具名；
+    # 直接用中文可能因编码冲突，所以这里用 tool_name_override 显式指定英文工具名。
+    handoffs=[
+        handoff(chinese_agent, tool_name_override="transfer_to_chinese_support"),
+        handoff(english_agent, tool_name_override="transfer_to_english_support"),
+        handoff(refund_agent, tool_name_override="transfer_to_refund"),
+    ],
 )
 
 
@@ -97,12 +103,16 @@ triage = Agent(
     name="分诊台",
     instructions="你是前台分诊。先判断用户问题，再转给最合适的专员：...",
     model="gpt-4o-mini",
-    handoffs=[chinese_agent, english_agent, handoff(refund_agent)],
+    handoffs=[
+        handoff(chinese_agent, tool_name_override="transfer_to_chinese_support"),
+        handoff(english_agent, tool_name_override="transfer_to_english_support"),
+        handoff(refund_agent, tool_name_override="transfer_to_refund"),
+    ],
 )
 ```
 
-- 直接放 `Agent` 实例（如 `chinese_agent`）即可建立默认交接；
-- 用 `handoff(refund_agent)` 则是"精细模式"，还能加 `on_handoff` 回调、`input_filter` 输入过滤、`input_type` 携带结构化数据等（进阶，本例不展开）。
+- 直接放 `Agent` 实例（如 `chinese_agent`）即可建立默认交接；SDK 会自动生成 `transfer_to_<Agent.name>` 的工具名；
+- 用 `handoff(...)` 是"精细模式"，可以显式指定 `tool_name_override`（**非英文 Agent name 强烈建议加**，避免底层 function name 冲突），还能加 `on_handoff` 回调、`input_filter` 输入过滤、`input_type` 携带结构化数据等（进阶，本例不展开）。
 
 ### 3. 打印"最终是谁在回答"
 
@@ -122,7 +132,7 @@ print("实际由：", result.last_agent.name, "完成")
         ┌──────── 一次 run_sync 内的对话流 ─────────┐
         │                                           │
  用户 ─▶│  分诊台思考：这是英文退款问题              │
-        │     │ 调用 transfer_to_退款专员（交接工具） │
+        │     │ 调用 transfer_to_refund（交接工具）    │
         │     ▼                                      │
         │  【SDK 把对话控制权整体移交给 退款专员】     │
         │     │ 退款专员看到完整历史（含用户原话）     │

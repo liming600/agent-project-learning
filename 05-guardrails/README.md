@@ -72,6 +72,8 @@ if __name__ == "__main__":
     main()
 ```
 
+> **兼容性提示**：本项目使用 `output_type=HomeworkCheck` 做**结构化输出**，SDK 底层会请求模型的 `response_format: {type: "json_schema", ...}`。OpenAI 的 `gpt-4o-mini` / `gpt-4o` 等模型支持该格式；部分第三方兼容模型（如某些 DeepSeek 版本）可能返回 `This response_format type is unavailable now`。遇到此类报错时，请换用支持 json_schema 的模型，或把 `output_type` 改成普通字符串输出后用代码解析。
+
 ---
 
 ## 代码逐行讲解

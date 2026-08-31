@@ -42,7 +42,13 @@ triage = Agent(
         "退款退货转「退款专员」。"
     ),
     model="gpt-4o-mini",
-    handoffs=[chinese_agent, english_agent, handoff(refund_agent)],
+    # 中文 Agent name 会被 SDK 自动转成 transfer_to_xxx 的工具名；
+    # 直接用中文可能因编码冲突，所以这里用 tool_name_override 显式指定英文工具名。
+    handoffs=[
+        handoff(chinese_agent, tool_name_override="transfer_to_chinese_support"),
+        handoff(english_agent, tool_name_override="transfer_to_english_support"),
+        handoff(refund_agent, tool_name_override="transfer_to_refund"),
+    ],
 )
 
 
