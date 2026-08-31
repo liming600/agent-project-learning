@@ -20,7 +20,6 @@ OpenAI Agents SDK 是 OpenAI 官方的极简多智能体框架，核心只有 **
 
 - 刚接触 Agent / 多智能体，想从**官方标准原语**学起的同学；
 - 已经会用 LLM API，想理解"Agent 循环、工具调用、多 Agent 交接"是如何运转的开发者；
-- 想攒一个**自己的 Agent 学习仓库**，后续不断往里加项目的人。
 
 如果你还不了解 Agents SDK 的整体定位，建议先读根目录旁的资料《多Agent开源项目学习路径.md》——它把 OpenAI Agents SDK 放在"由小到大"的学习路线第 1 站。
 
@@ -195,16 +194,8 @@ export OPENAI_API_KEY="你的 key"
 
 ---
 
-## 如何往仓库里加新项目（拓展）
+## 推荐后续主题
 
-本仓库采用 **"一个项目一个独立文件夹"** 的结构，正是为了方便你不断积累：
-
-1. 复制任意一个项目文件夹，改名为 `08-your-topic`；
-2. 改里面的 `main.py` 和 `README.md`；
-3. 在本 README 的"学习路线图"表格里加一行；
-4. （可选）在 GitHub 上提交 PR 或开新分支。
-
-推荐你后续可以尝试的主题：
 - MCP 工具接入（`mcp_servers`）
 - 结构化输出（`output_type` + Pydantic）
 - 会话持久化（Session / `previous_response_id`）
