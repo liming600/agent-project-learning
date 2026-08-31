@@ -173,3 +173,16 @@ OpenAI Agents SDK 的护栏设计很巧妙——它采用**乐观执行**：主 
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. Guardrail（护栏）原语
+- 📘 **OpenAI Agents SDK · Guardrails 文档**：`input_guardrails` / `output_guardrails`、tripwire 机制、乐观执行。 https://openai.github.io/openai-agents-python/
+- 📘 **OpenAI《Introducing Structured Outputs》**：理解为什么本项目用 `output_type` 让"作业守卫"输出结构化判断（护栏依赖结构化输出）。 https://openai.com/index/introducing-structured-outputs-in-the-api/
+
+### 2. 安全与人审
+- 📘 **Anthropic《Building effective agents》"Guardrails and human review" 一节**：什么时候该拦、什么时候该让人确认再继续。 https://www.anthropic.com/research/building-effective-agents
+

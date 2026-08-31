@@ -171,3 +171,21 @@ pip install -r requirements.txt
 export OPENAI_API_KEY="sk-..."
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 为什么 Agent 需要隔离的代码执行环境
+- 📘 **AWS 中文博客《Agentic AI 基础设施：专用沙盒环境的必要性与实践方案》**：讲清为什么 Agent 需要隔离执行环境，以及安全隔离、快速启动、状态管理、生命周期等技术诉求。 https://aws.amazon.com/cn/blogs/china/agentic-ai-sandbox-practice/
+- 📝 **E2B 介绍**（"AI 生成的代码需要一台专属电脑"，微虚拟机隔离）：官网 https://e2b.dev/ ，文档 https://e2b.dev/docs
+
+### 2. SDK 原生沙箱能力
+- 📘 **OpenAI Agents SDK · Sandbox agents 文档**：`SandboxAgent`、`Manifest`、`SandboxRunConfig`、`UnixLocalSandboxClient`、`LocalShellTool`。 https://openai.github.io/openai-agents-python/
+- 🛠️ **OpenAI Agents SDK GitHub README** 中的 Sandbox Agent 示例（本地文件系统沙箱起步）： https://github.com/openai/openai-agents-python
+
+### 3. 底层隔离技术
+- 🚀 **Firecracker**（AWS 开源微虚拟机，E2B / Lambda 等的底层隔离技术）： https://firecracker-microvm.github.io/
+- 🚀 **Anthropic《Effective harnesses for long-running agents》**：沙箱/长任务中如何保留状态、断点续跑。 https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+

@@ -179,3 +179,16 @@ editor = Agent(
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 多 Agent 编排：Orchestrator / Manager 模式
+- 📘 **Anthropic《Building effective agents》"Orchestrator-worker" 一节**：本项目就是这一模式的迷你版——一个中枢把任务派给多个专家、汇总结果。 https://www.anthropic.com/research/building-effective-agents
+- 📘 **OpenAI Agents SDK · Agent orchestration 文档**：讲清 `handoffs` 与 `agents-as-tools` 各自的取舍。 https://openai.github.io/openai-agents-python/
+
+### 2. 真实生产里的多 Agent 系统
+- 🚀 **Anthropic《How we built our multi-agent research system》**：看真实系统里 lead/subagent 怎么分工、上下文怎么隔离、工具描述怎么写才不把模型带偏。 https://www.anthropic.com/engineering/built-multi-agent-research-system
+

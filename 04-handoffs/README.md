@@ -172,3 +172,19 @@ print("实际由：", result.last_agent.name, "完成")
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. Handoff（交接）原语
+- 📘 **OpenAI Agents SDK · Handoffs 文档**：含 `tool_name_override`、`input_filter`、`on_handoff` 等进阶用法（本项目用到的中文名冲突解决就在这里）。 https://openai.github.io/openai-agents-python/
+- 📘 **OpenAI Agents SDK · Agent orchestration 文档**：何时用 handoff、何时用 agents-as-tools。 https://openai.github.io/openai-agents-python/
+
+### 2. 何时"交接/路由"而非硬编码流程
+- 📘 **Anthropic《Building effective agents》**：理解"路由（routing）"与"交接"在什么场景比写死流程更优。 https://www.anthropic.com/research/building-effective-agents
+
+### 3. 真实多 Agent 系统参考
+- 🚀 **Anthropic《How we built our multi-agent research system》**：lead Agent 分解任务、派发给并行 subagent 的真实工程经验。 https://www.anthropic.com/engineering/built-multi-agent-research-system
+

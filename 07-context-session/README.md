@@ -165,3 +165,19 @@ result2 = Runner.run_sync(agent, follow_up, context=profile)
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 上下文工程（Context Engineering）
+- 📘 **Anthropic《Effective context engineering for AI agents》**（强烈推荐）：系统讲清"上下文工程"——write / select / compress / isolate 四类策略，以及为什么 Agent 必须精心管理上下文窗口。 https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- 📝 **Lance Martin《Context Engineering for Agents》**（Karpathy "上下文工程是门艺术"名言出处，四类策略详解）： https://rlancemartin.github.io/2025/06/23/context_engineering/
+
+### 2. Context（本地状态）与多轮记忆
+- 📘 **OpenAI Agents SDK · Running agents / Sessions**：`to_input_list()` 手动拼历史、Session 自动存历史（内存/文件/数据库）。 https://openai.github.io/openai-agents-python/running_agents/
+
+### 3. 真实系统中的上下文工程
+- 🚀 **《Context Engineering in Manus》**（Lance Martin 与 Manus 联创对谈笔记）：reduce / offload / isolate 三类真实策略，以及多 Agent 如何用 sub-agent 隔离上下文。 https://rlancemartin.github.io/2025/10/15/manus/
+

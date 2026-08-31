@@ -215,3 +215,23 @@ pip install -r requirements.txt
 export OPENAI_API_KEY="sk-..."
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. RAG 是什么（先建立直觉）
+- 📝 **CMU《What is a RAG?》**（"一个聪明但停更的朋友，先 Google 再回答你"——最易懂的比喻）： https://www.andrew.cmu.edu/user/icaoberg/post/2026-07-10-what-is-a-rag
+
+### 2. 奠基论文
+- 📄 **原论文《Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks》(Lewis et al., 2020)**：RAG 的奠基文献，必读。 https://arxiv.org/abs/2005.11401
+
+### 3. 框架与官方工具
+- 📘 **LangChain RAG 概念文档**：chunking、retrieval、rerank 全流程。 https://python.langchain.com/docs/concepts/rag/
+- 📘 **LlamaIndex 文档**（另一主流 RAG 框架）： https://docs.llamaindex.ai/
+- 📘 **OpenAI Embeddings 指南 + FileSearchTool**（本项目升级方向：用真实 embedding 与托管向量库）： https://platform.openai.com/docs/guides/embeddings
+
+### 4. 进阶：高级 RAG
+- 🚀 **Pinecone《What is RAG?》/ 高级 RAG 系列**（混合检索、重排序、评估等）： https://www.pinecone.io/learn/retrieval-augmented-generation/
+

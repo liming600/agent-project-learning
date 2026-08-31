@@ -142,3 +142,18 @@ print(result.final_output)
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 什么是 Agent / Agent Loop
+- 📘 **Anthropic《Building effective agents》**（必读基石）：讲清"agent 是什么、workflow 与 agent 的区别、什么时候该用/不该用 agent"，全文几乎就是本仓库所有项目的设计哲学来源。 https://www.anthropic.com/research/building-effective-agents
+- 📘 **OpenAI Agents SDK 官方文档 · Quickstart**：用同一个 SDK 从零跑通第一个 Agent。 https://openai.github.io/openai-agents-python/
+- 🛠️ **OpenAI Agents SDK GitHub · examples 目录**：对照官方示例，看真实写法。 https://github.com/openai/openai-agents-python
+
+### 2. Runner 与同步/异步、模型调用机制
+- 📘 **OpenAI Agents SDK · Running agents**：讲清 `run` / `run_sync` / `run_streamed` 的区别与 Agent Loop 生命周期。 https://openai.github.io/openai-agents-python/running_agents/
+- 🚀 **Anthropic《Effective harnesses for long-running agents》**：理解"Agent 如何在多轮、多上下文窗口里持续推进长任务"，为后面"上下文/会话"打基础。 https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+

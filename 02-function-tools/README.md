@@ -165,3 +165,19 @@ result = Runner.run_sync(
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. Function Tool 与 ReAct 循环
+- 📘 **OpenAI Function Calling 官方指南**：理解"模型返回函数调用、由你的代码执行"这一核心契约——本项目的 ReAct 就是它的具体落地。 https://platform.openai.com/docs/guides/function-calling
+- 📘 **OpenAI Agents SDK · Tools 文档**：`function_tool`、hosted tools、MCP 工具的统一接口。 https://openai.github.io/openai-agents-python/
+
+### 2. ACI（Agent-Computer Interface）工程
+- 📘 **Anthropic《Building effective agents》"Designing agent-computer interfaces" 一节**：把工具当成"产品界面"一样精心设计——docstring/参数说明写得好不好，直接决定模型会不会用、用得准不准。 https://www.anthropic.com/research/building-effective-agents
+
+### 3. 工具调用 vs 结构化输出（别混淆）
+- 🚀 **《Function Calling vs Structured Outputs》**：理清"让模型选工具"和"让模型产出固定结构"分别解决什么问题。 https://servicesground.com/blog/function-calling-structured-outputs/
+

@@ -205,3 +205,21 @@ python main.py
 ```
 
 （MCP Server 由 SDK 自动拉起，你**不需要**单独运行 `mcp_server.py`。）
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. MCP 是什么、为什么需要它
+- 📘 **MCP 官方介绍 "What is MCP"**：用"AI 应用的 USB-C 接口"这个比喻一眼懂。 https://modelcontextprotocol.io/
+- 📝 **Anthropic 发布 MCP 的博客**：为什么需要这套开放标准来连接工具/数据。 https://www.anthropic.com/news/model-context-protocol
+
+### 2. 权威文档与 SDK
+- 📘 **MCP 官方文档**（architecture / transports / tools / resources / prompts / SDK）： https://modelcontextprotocol.io/docs/learn/architecture
+- 📘 **MCP Specification**（最新版）： https://modelcontextprotocol.io/specification/2025-11-25
+- 🛠️ **MCP GitHub**（官方 servers 列表、Python SDK）： https://github.com/modelcontextprotocol
+
+### 3. 直接连现成 Server（不用自己写）
+- 🚀 **awesome-mcp-servers**（社区维护的现成 MCP Server 合集：文件系统、GitHub、数据库、各种 SaaS）： https://github.com/punkpeye/awesome-mcp-servers
+

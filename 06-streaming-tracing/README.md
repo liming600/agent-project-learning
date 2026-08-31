@@ -202,3 +202,20 @@ OpenAI 后台 platform.openai.com/traces   ← 用同一个 API Key 登录就能
 ```bash
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 流式输出（Streaming）
+- 📘 **OpenAI Agents SDK · Streaming 文档**：`run_streamed` / `stream_events()`、各类事件（raw_response_event、run_item_stream_event、agent_updated_stream_event）。 https://openai.github.io/openai-agents-python/
+
+### 2. 链路追踪（Tracing）
+- 📘 **OpenAI Agents SDK · Tracing 文档**：Trace / Span 概念、默认开启、`custom_span`、自定义 trace processor。 https://github.com/openai/openai-agents-python/blob/main/docs/tracing.md
+- 📘 **OpenAI Agents SDK · Integrations & observability**：如何把 Trace 接到外部后端。 https://openai.github.io/openai-agents-python/
+
+### 3. 生产级可观测性
+- 🚀 **OpenTelemetry 官方**：把 Trace 落到你自己系统（生产常用）。 https://opentelemetry.io/
+- 🚀 **Langfuse**（开源 LLM 可观测平台，可接 Agents SDK tracing）： https://langfuse.com/
+

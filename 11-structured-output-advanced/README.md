@@ -205,3 +205,18 @@ pip install -r requirements.txt
 export OPENAI_API_KEY="sk-..."
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 结构化输出官方文档
+- 📘 **OpenAI《Structured Outputs》指南**：`json_schema`、`strict` 模式、function calling vs response_format 的区别。 https://platform.openai.com/docs/guides/structured-outputs
+- 📘 **OpenAI《Introducing Structured Outputs》**：为什么需要它、为什么能达到 100% schema 遵循。 https://openai.com/index/introducing-structured-outputs-in-the-api/
+- 📘 **Pydantic 官方文档**（`BaseModel` / `Field` / 校验，本项目所有模型的基础）： https://docs.pydantic.dev/
+
+### 2. 对比与进阶
+- 🚀 **《Function Calling vs Structured Outputs》**（何时用哪个）： https://servicesground.com/blog/function-calling-structured-outputs/
+- 🚀 **《The guide to structured outputs and function calling with LLMs》**（生产级全景：Pydantic / Instructor / Outlines，含多模型示例）： https://agenta.ai/blog/the-guide-to-structured-outputs-and-function-calling-with-llms
+

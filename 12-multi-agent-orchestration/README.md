@@ -247,3 +247,20 @@ pip install -r requirements.txt
 export OPENAI_API_KEY="sk-..."
 python main.py
 ```
+---
+
+## 扩展阅读
+
+> 想把这个知识点学透？下面按「先建立直觉 → 看权威定义 → 进阶实战」的顺序整理了资料，挑感兴趣的顺藤摸瓜即可。本项目只是"跑通 demo + 懂个概念"，这些资料能帮你把对应主题补成"够用的知识量"。
+
+### 1. 编排模式总览
+- 📘 **Anthropic《Building effective agents》**：prompt chaining / routing / parallelization / orchestrator-worker / evaluator-optimizer 五种基础模式，本项目属于 orchestrator-worker。 https://www.anthropic.com/research/building-effective-agents
+- 📘 **OpenAI Agents SDK · Agent orchestration 文档**：handoffs 与 manager 式编排的取舍。 https://openai.github.io/openai-agents-python/
+
+### 2. 真实多 Agent 系统
+- 🚀 **Anthropic《How we built our multi-agent research system》**：lead + 并行 subagent、上下文隔离、工具设计经验。 https://www.anthropic.com/engineering/built-multi-agent-research-system
+
+### 3. 贯穿全程的上下文工程
+- 📘 **Anthropic《Effective context engineering for AI agents》**：为什么多 Agent 系统尤其要把"恰到好处的信息"放进上下文。 https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- 📝 **Lance Martin《Context Engineering for Agents》**：四类策略详解。 https://rlancemartin.github.io/2025/06/23/context_engineering/
+
