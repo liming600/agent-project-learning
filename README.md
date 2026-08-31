@@ -189,9 +189,6 @@ export OPENAI_API_KEY="你的 key"
 **Q4：每个 Agent 都要单独付费吗？**
 不是。一次 `Runner.run` 是一次完整"运行"，内部可能有多次模型调用（工具循环、交接），按 token 计费。简单示例一次也就几毛钱以内。
 
-**Q5：这些示例都实测跑通了吗？**
-已用 `openai-agents==0.22.0` 配合第三方兼容模型（DeepSeek `deepseek-chat`）实测过全部 7 个项目：01/02/04/06/07 正常运行（其中 04 的中文 handoff 工具名冲突已修复）；**03（嵌套 Agent）和 05（结构化输出 `output_type`）在 DeepSeek 上会报错**——03 是 ChatCompletions 路径不支持嵌套 `function_tool`（需改用 OpenAI 官方模型），05 是 DeepSeek 不支持 `response_format: json_schema`。这两个都是第三方模型的兼容性限制，不是教程代码错误，用 OpenAI 官方模型即可全部跑通。所有 API 用法也均对照官方文档（openai.github.io/openai-agents-python）核实。
-
 ---
 
 ## 推荐后续主题
